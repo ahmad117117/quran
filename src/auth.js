@@ -1,0 +1,174 @@
+// تسجيل الدخول عبر Supabase Auth (REST مباشرة، بدون مكتبات):
+// كود تحقق بالبريد + كلمة سر + دخول جوجل
+import { Browser } from "@capacitor/browser";
+import { App } from "@capacitor/app";
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+
+export const configured = !!(SUPABASE_URL && SUPABASE_KEY);
+const BASE = SUPABASE_URL.replace(/\/+$/, "") + "/auth/v1";
+const KEY = "sb";
+const NATIVE_REDIRECT = "com.tasmee.quran://auth";
+const DESKTOP_PORT = 53682;
+const DESKTOP = `http://127.0.0.1:${DESKTOP_PORT}`;
+const isElectron = /Electron/.test(navigator.userAgent);
+const isNative = !!globalThis.Capacitor?.isNativePlatform?.();
+
+const ls = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: (k) => { try { localStorage.removeItem(k); } catch {} },
+};
+
+async function call(path, { method = "POST", body, token } = {}) {
+  const r = await fetch(BASE + path, {
+    method,
+    headers: {
+      apikey: SUPABASE_KEY,
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = null;
+  try { j = await r.json(); } catch {}
+  if (!r.ok) {
+    const e = new Error(j?.msg || j?.error_description || j?.message || `HTTP ${r.status}`);
+    e.status = r.status;
+    e.code = j?.error_code || j?.code || "";
+    throw e;
+  }
+  return j;
+}
+
+/* ---------- الجلسة ---------- */
+export function session() {
+  try { return JSON.parse(ls.get(KEY)); } catch { return null; }
+}
+export const user = () => session()?.user || null;
+export const clear = () => ls.del(KEY);
+function save(s) {
+  const now = Math.floor(Date.now() / 1000);
+  const cur = {
+    access_token: s.access_token,
+    refresh_token: s.refresh_token,
+    expires_at: s.expires_at || now + (s.expires_in || 3600),
+    user: s.user || session()?.user || null,
+  };
+  ls.set(KEY, JSON.stringify(cur));
+  return cur;
+}
+export function displayName(u = user()) {
+  if (!u) return "";
+  const m = u.user_metadata || {};
+  return m.name || m.full_name || (u.email || "").split("@")[0] || "";
+}
+export const hasPassword = (u = user()) => !!u?.user_metadata?.has_pw;
+
+// يرجّع توكن صالح (يجدّده إذا قرب ينتهي). بدون نت بيرجّع القديم.
+export async function token() {
+  const s = session();
+  if (!s) return null;
+  if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+  try {
+    const n = await call("/token?grant_type=refresh_token", { body: { refresh_token: s.refresh_token } });
+    return save(n).access_token;
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500) { clear(); throw e; }   // الجلسة انتهت فعلاً
+    return s.access_token;                                          // مشكلة نت: كمّل بدون ما تطردو
+  }
+}
+
+/* ---------- كود التحقق ---------- */
+export const sendCode = (email) => call("/otp", { body: { email, create_user: true } });
+export async function verifyCode(email, code) {
+  const r = await call("/verify", { body: { type: "email", email, token: code } });
+  save(r);
+  return r.user;
+}
+
+/* ---------- كلمة السر ---------- */
+export async function signIn(email, password) {
+  const r = await call("/token?grant_type=password", { body: { email, password } });
+  save(r);
+  return r.user;
+}
+export async function setPassword(password, name) {
+  const t = await token();
+  const data = { has_pw: true, ...(name ? { name } : {}) };
+  const u = await call("/user", { method: "PUT", token: t, body: { password, data } });
+  const s = session();
+  if (s) save({ ...s, user: u });
+  return u;
+}
+export async function changePassword(current, next) {
+  const u = user();
+  if (hasPassword(u)) await signIn(u.email, current);   // تأكد من القديمة
+  return setPassword(next);
+}
+export async function signOut() {
+  const t = session()?.access_token;
+  clear();
+  if (t) { try { await call("/logout?scope=local", { token: t }); } catch {} }
+}
+
+/* ---------- جوجل ---------- */
+const googleUrl = (redirect) =>
+  `${BASE}/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
+
+async function fromFragment(frag) {
+  const p = new URLSearchParams(String(frag).replace(/^[^#]*#/, "").replace(/^#/, ""));
+  const err = p.get("error_description") || p.get("error");
+  if (err) throw new Error(err.replace(/\+/g, " "));
+  const access_token = p.get("access_token");
+  if (!access_token) throw new Error("no token");
+  const u = await call("/user", { method: "GET", token: access_token });
+  save({
+    access_token, refresh_token: p.get("refresh_token"),
+    expires_in: +p.get("expires_in") || 3600, user: u,
+  });
+  return u;
+}
+
+// للويب العادي: بعد الرجوع من جوجل التوكن بيكون بالـ hash
+export async function consumeRedirect() {
+  if (!configured || !/access_token=|error_description=/.test(location.hash)) return null;
+  const h = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  try { return await fromFragment(h); } catch { return null; }
+}
+
+let pending = null;
+async function googleNative() {
+  pending?.remove?.();
+  const done = new Promise((resolve, reject) => {
+    App.addListener("appUrlOpen", async ({ url }) => {
+      if (!String(url).startsWith(NATIVE_REDIRECT)) return;
+      try { await Browser.close(); } catch {}
+      try { resolve(await fromFragment(url)); } catch (e) { reject(e); }
+    }).then((h) => { pending = h; });
+  });
+  await Browser.open({ url: googleUrl(NATIVE_REDIRECT) });
+  try { return await done; } finally { pending?.remove?.(); pending = null; }
+}
+
+// ويندوز: جوجل بتمنع الدخول من نوافذ Electron الداخلية، فبنفتح المتصفح العادي
+// وبنستقبل الرد عبر سيرفر محلي صغير شغّال بالتطبيق (electron/google-auth.cjs)
+async function googleDesktop() {
+  try { await fetch(DESKTOP + "/ping"); } catch { throw Object.assign(new Error("desktop-old"), { code: "desktop_old" }); }
+  window.open(googleUrl(DESKTOP + "/cb"));
+  const end = Date.now() + 3 * 60 * 1000;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 1500));
+    let txt = "";
+    try { txt = await (await fetch(DESKTOP + "/result")).text(); } catch {}
+    if (txt) return fromFragment("#" + txt);
+  }
+  throw Object.assign(new Error("timeout"), { code: "timeout" });
+}
+
+export async function google() {
+  if (isNative) return googleNative();
+  if (isElectron) return googleDesktop();
+  location.href = googleUrl(location.origin + location.pathname);   // ويب عادي
+  return new Promise(() => {});
+}

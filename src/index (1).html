@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رَتِّل مع الآغا | تلاوة وتدبر</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<script>try{if(localStorage.getItem("sess")!=="1")document.documentElement.classList.add("locked")}catch{document.documentElement.classList.add("locked")}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><polyline points="15 5 8 12 15 19"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><polyline points="9 5 16 12 9 19"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2zM12 6.5v14"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h3M11 6h9M4 12h10M18 12h2M4 18h2M10 18h10"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+  </defs>
+</svg>
+
+<div id="update" hidden>
+  <span data-i="updateTitle"></span>
+  <button id="updateBtn" class="primary" data-i="updateBtn"></button>
+  <button id="updateX" aria-label="close">×</button>
+</div>
+
+<header id="top">
+  <button id="menuBtn" class="icon" aria-label="menu"><svg><use href="#i-menu"/></svg></button>
+  <button id="back" class="icon" hidden aria-label="back"><svg><use href="#i-back"/></svg></button>
+  <img id="hlogo" src="logo.png" alt="">
+  <h1 id="title"></h1>
+  <button id="hide" class="icon" hidden aria-label="hide"><svg><use href="#i-eye"/></svg></button>
+</header>
+
+<!-- الرئيسية -->
+<main id="home" class="screen">
+  <section class="hero">
+    <img src="logo.png" alt="">
+    <div>
+      <b data-i="app"></b>
+      <small data-i="sub"></small>
+    </div>
+  </section>
+  <button id="resume" class="resume" hidden></button>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"></label>
+  <nav id="tabs" class="seg">
+    <button data-tab="surahs" class="on" data-i="surahs"></button>
+    <button data-tab="juz" data-i="juz"></button>
+    <button data-tab="pages" data-i="pages"></button>
+  </nav>
+  <div id="list"></div>
+</main>
+
+<!-- التحميلات -->
+<main id="downloads" class="screen" hidden>
+  <section class="card">
+    <label class="lbl" data-i="reciter"></label>
+    <select id="dlReciter" class="reciter"></select>
+    <div id="dlSummary" class="summary"></div>
+    <div class="row-btns">
+      <button id="dlAll" class="primary"></button>
+      <button id="delAll" class="danger" data-i="delAll"></button>
+    </div>
+    <p class="hint" data-i="offlineHint"></p>
+  </section>
+  <div id="dlList"></div>
+</main>
+
+<!-- الإعدادات -->
+<main id="settings" class="screen" hidden>
+  <section class="card" id="acctCard">
+    <label class="lbl" data-i="acctSection"></label>
+    <b id="acctNameShow" class="acct-name"></b>
+    <small id="acctEmail" class="acct-email"></small>
+    <input id="pwCur" class="field" type="password" autocomplete="current-password" data-ph="acctCurrent">
+    <input id="pwNew" class="field" type="password" autocomplete="new-password" data-ph="acctNew">
+    <input id="pwNew2" class="field" type="password" autocomplete="new-password" data-ph="acctPass2">
+    <div id="pwMsg" class="msg" role="alert"></div>
+    <div class="row-btns">
+      <button id="pwGo" class="primary" data-i="acctChange"></button>
+      <button id="logoutBtn2" class="danger" data-i="acctLogout"></button>
+    </div>
+  </section>
+  <section class="card">
+    <div class="switch-row">
+      <div><b data-i="autoMark"></b><small data-i="autoMarkHint"></small></div>
+      <label class="switch"><input id="autoMark" type="checkbox"><span></span></label>
+    </div>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="language"></label>
+    <nav id="segLang" class="seg"></nav>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="theme"></label>
+    <nav id="segTheme" class="seg"></nav>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="reciter"></label>
+    <select id="setReciter" class="reciter"></select>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="textSize"></label>
+    <input id="sizeRange" type="range" min="20" max="48" step="2">
+    <div id="sizePreview" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+  </section>
+  <section class="card about">
+    <img src="logo.png" alt="">
+    <b data-i="app"></b>
+    <small data-i="credits"></small>
+    <small id="ver" style="display:block;margin-top:6px"></small>
+  </section>
+</main>
+
+<!-- القراءة -->
+<main id="reader" class="screen" hidden>
+  <div id="tools">
+    <button id="prev" class="pill"><svg><use href="#i-back"/></svg><span data-i="prev"></span></button>
+    <div class="sizer"><button id="smaller">A−</button><button id="bigger">A+</button></div>
+    <button id="next" class="pill"><span data-i="next"></span><svg><use href="#i-fwd"/></svg></button>
+  </div>
+  <div id="rangeRow">
+    <label><span data-i="rangeFrom"></span><select id="rFrom" class="rsel"></select></label>
+    <label><span data-i="rangeTo"></span><select id="rTo" class="rsel"></select></label>
+    <button id="markBtn" class="pill" type="button"><svg><use href="#i-bookmark"/></svg><span data-i="markHere"></span></button>
+  </div>
+  <div id="text" dir="rtl"></div>
+</main>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-label="menu">
+  <div class="d-user">
+    <div id="dAvatar" class="avatar"></div>
+    <div><b id="dName"></b><small id="dNote"></small></div>
+  </div>
+  <nav class="d-items">
+    <button data-go="" class="on"><svg><use href="#i-book"/></svg><span data-i="navQuran"></span></button>
+    <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
+    <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>
+  </nav>
+  <button id="logoutBtn" class="d-logout"><svg><use href="#i-logout"/></svg><span data-i="acctLogout"></span></button>
+</aside>
+
+<!-- تسجيل الدخول -->
+<div id="auth">
+  <div class="auth-card">
+    <img src="logo.png" alt="" class="auth-logo">
+    <h2 id="authTitle"></h2>
+    <p id="authSub" class="hint" hidden></p>
+
+    <form id="fLogin" class="step" novalidate autocomplete="on">
+      <input id="lEmail" class="field" type="email" inputmode="email" autocomplete="username" data-ph="email" dir="auto">
+      <input id="lPass" class="field" type="password" autocomplete="current-password" data-ph="acctPass" dir="auto">
+      <label class="remember"><input id="authRemember" type="checkbox" checked><span data-i="acctRemember"></span></label>
+      <button class="primary big" type="submit" data-i="acctLogin"></button>
+      <div class="links">
+        <button id="toCode" class="link" type="button" data-i="loginByCode"></button>
+        <button id="toReset" class="link" type="button" data-i="acctForgot"></button>
+      </div>
+    </form>
+
+    <form id="fEmail" class="step" novalidate hidden>
+      <input id="eEmail" class="field" type="email" inputmode="email" autocomplete="email" data-ph="email" dir="auto">
+      <button class="primary big" type="submit" data-i="sendCode"></button>
+    </form>
+
+    <form id="fCode" class="step" novalidate hidden>
+      <input id="cCode" class="field code" type="text" inputmode="numeric" maxlength="10" autocomplete="one-time-code" data-ph="codePh" dir="ltr">
+      <button class="primary big" type="submit" data-i="verify"></button>
+      <button id="resend" class="link" type="button"></button>
+    </form>
+
+    <form id="fSet" class="step" novalidate hidden>
+      <input id="sName" class="field" type="text" autocomplete="name" data-ph="acctName" dir="auto">
+      <input id="sPass" class="field" type="password" autocomplete="new-password" data-ph="acctPass" dir="auto">
+      <input id="sPass2" class="field" type="password" autocomplete="new-password" data-ph="acctPass2" dir="auto">
+      <button class="primary big" type="submit" data-i="savePass"></button>
+    </form>
+
+    <div id="authMsg" class="msg" role="alert"></div>
+    <div id="authAlt">
+      <div class="or"><span data-i="or"></span></div>
+      <button id="gBtn" class="google big" type="button">
+        <svg class="g-ico" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span data-i="google"></span>
+      </button>
+      <button id="toggleSign" class="link" type="button"></button>
+    </div>
+    <button id="authBack" class="link" type="button" data-i="authBackTxt" hidden></button>
+    <button id="authLang" class="link" type="button">English / العربية</button>
+  </div>
+</div>
+
+<footer id="bar" hidden>
+  <div class="bar-top">
+    <select id="reciter" class="reciter" aria-label="reciter"></select>
+  </div>
+  <div id="status"></div>
+  <div class="bar-main">
+    <button id="play" class="round" aria-label="play"><svg><use href="#i-play"/></svg></button>
+    <button id="mic" aria-label="mic">
+      <svg class="m"><use href="#i-mic"/></svg>
+      <svg class="s"><use href="#i-stop"/></svg>
+    </button>
+    <button id="dl" class="round" aria-label="download"><svg><use href="#i-download"/></svg></button>
+  </div>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
