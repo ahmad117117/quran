@@ -1,6 +1,7 @@
 const { app, BrowserWindow, protocol, net, session } = require("electron");
 const path = require("path");
-const { pathToFileURL } = require("url");
+const { pathToFileURL } = require("url"); 
+require("./google-auth.cjs");
 
 // file:// لا يسمح بتحميل النموذج، لذلك نخدّم الملفات عبر app://
 protocol.registerSchemesAsPrivileged([
