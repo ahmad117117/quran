@@ -2,7 +2,7 @@
 :root {
   --bg:#f5f2e8; --card:#ffffff; --ink:#1b1a16; --muted:#6f6b5e; --line:#e6dfcb;
   --accent:#1f9d62; --accent-soft:#1f9d6222; --gold:#b8892e; --bad:#c62828; --warn:#b7791f;
-  --size:28px; --nav:68px; --shadow:0 4px 18px #0000001a;
+  --size:28px; --nav:0px; --shadow:0 4px 18px #0000001a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -127,10 +127,6 @@ footer#bar { position:fixed; bottom:0; inset-inline:0; z-index:6; padding:10px 1
 @keyframes pulse { 0% { transform:scale(1); opacity:.8; } 100% { transform:scale(1.7); opacity:0; } }
 
 /* الشريط السفلي للتنقل */
-#nav { position:fixed; bottom:0; inset-inline:0; z-index:6; height:calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom); display:flex; background:color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter:blur(12px); border-top:1px solid var(--line); }
-#nav button { flex:1; border:0; border-radius:0; background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:var(--muted); }
-#nav button.on { color:var(--accent); font-weight:700; }
-body.reading #nav { display:none; }
 
 body.flash { animation:flash .6s; }
 @keyframes flash { 30% { background:#c6282888; } }
@@ -141,3 +137,36 @@ body.flash { animation:flash .6s; }
 #update span { flex:1; }
 #update button { background:#fff; color:var(--accent); border-color:#fff; padding:6px 14px; }
 #update #updateX { background:transparent; color:#fff; border:none; font-size:22px; padding:0 6px; line-height:1; }
+
+/* القائمة الجانبية */
+#scrim { position:fixed; inset:0; z-index:40; background:#0007; opacity:0; pointer-events:none; transition:opacity .2s; }
+#drawer { position:fixed; top:0; bottom:0; inset-inline-start:0; z-index:41; width:min(300px, 82vw); display:flex; flex-direction:column; background:var(--card); border-inline-end:1px solid var(--line); box-shadow:var(--shadow); transition:transform .22s ease; padding:calc(18px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+html[dir="rtl"] #drawer { transform:translateX(100%); }
+html[dir="ltr"] #drawer { transform:translateX(-100%); }
+body.menu #drawer { transform:none; }
+body.menu #scrim { opacity:1; pointer-events:auto; }
+.d-user { display:flex; align-items:center; gap:12px; padding:6px 6px 16px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+.d-user small { display:block; color:var(--muted); font-size:12px; }
+.avatar { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; font-size:20px; flex:none; }
+.d-items { display:flex; flex-direction:column; gap:4px; flex:1; }
+.d-items button, .d-logout { display:flex; align-items:center; gap:12px; width:100%; text-align:start; padding:13px 12px; border:0; border-radius:14px; background:transparent; font-size:15px; }
+.d-items button.on { background:var(--accent-soft); color:var(--accent); font-weight:700; }
+.d-logout { color:var(--bad); border-top:1px solid var(--line); border-radius:0 0 14px 14px; }
+
+/* تسجيل الدخول */
+#auth { display:none; position:fixed; inset:0; z-index:100; overflow:auto; background:var(--bg); align-items:center; justify-content:center; padding:20px; }
+html.locked #auth { display:flex; }
+html.locked body { overflow:hidden; }
+.auth-card { width:100%; max-width:380px; background:var(--card); border:1px solid var(--line); border-radius:22px; padding:22px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:10px; text-align:center; }
+.auth-logo { width:72px; height:72px; border-radius:50%; margin:0 auto; }
+.auth-card h2 { margin:4px 0 6px; font-size:20px; }
+.field { width:100%; box-sizing:border-box; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--ink); outline:0; }
+.field:focus { border-color:var(--accent); }
+.field[readonly] { opacity:.75; }
+.remember { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); text-align:start; }
+.msg { min-height:20px; color:var(--bad); font-size:13px; }
+.msg.ok { color:var(--accent); }
+button.big { padding:13px; font-size:16px; }
+button.link { border:0; background:transparent; color:var(--accent); padding:6px; font-size:14px; }
+.acct-name { display:block; margin-bottom:10px; font-size:17px; }
+#acctCard .field { margin-bottom:8px; }
