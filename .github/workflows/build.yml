@@ -31,7 +31,7 @@ jobs:
       - name: sign apk
         env: { KS: "${{ secrets.KEYSTORE_B64 }}", PW: "${{ secrets.KEYSTORE_PASS }}" }
         run: |
-        PW=$(printf '%s' "$PW" | tr -cd 'A-Za-z0-9'); export PW
+          PW=$(printf '%s' "$PW" | tr -cd 'A-Za-z0-9'); export PW
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
