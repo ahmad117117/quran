@@ -42,6 +42,12 @@ const STR = {
     resume: (x) => `متابعة: ${x}`, navQuran: "المصحف", navDl: "التحميلات", navSet: "الإعدادات",
     surahWord: "سورة", juzWord: "الجزء", pageWord: "صفحة", ayahsWord: "آية", meccan: "مكية", medinan: "مدنية",
     prev: "السابق", next: "التالي", updateTitle: "في نسخة جديدة من التطبيق", updateBtn: "حدّث",
+    menu: "القائمة", acctNote: "الحساب على هذا الجهاز", acctSection: "الحساب", acctTitleNew: "إنشاء حساب", acctTitleLogin: "تسجيل الدخول",
+    acctName: "اسم المستخدم", acctPass: "كلمة السر", acctPass2: "أعد كتابة كلمة السر", acctCreate: "إنشاء الحساب", acctLogin: "دخول",
+    acctRemember: "تذكرني على هذا الجهاز", acctForgot: "نسيت كلمة السر؟", acctResetConfirm: "رح يتحذف الحساب الحالي وبتنشئ حساب جديد. تكمّل؟",
+    errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
+    errWrong: "اسم المستخدم أو كلمة السر غلط", errLocked: (s) => `محاولات كتير. جرّب بعد ${s} ثانية`,
+    acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -68,6 +74,12 @@ const STR = {
     resume: (x) => `Continue: ${x}`, navQuran: "Quran", navDl: "Downloads", navSet: "Settings",
     surahWord: "Surah", juzWord: "Juz", pageWord: "Page", ayahsWord: "ayahs", meccan: "Meccan", medinan: "Medinan",
     prev: "Previous", next: "Next", updateTitle: "A new version is available", updateBtn: "Update",
+    menu: "Menu", acctNote: "Account stored on this device", acctSection: "Account", acctTitleNew: "Create account", acctTitleLogin: "Sign in",
+    acctName: "Username", acctPass: "Password", acctPass2: "Repeat password", acctCreate: "Create account", acctLogin: "Sign in",
+    acctRemember: "Remember me on this device", acctForgot: "Forgot password?", acctResetConfirm: "The current account will be deleted and you can create a new one. Continue?",
+    errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
+    errWrong: "Wrong username or password", errLocked: (s) => `Too many attempts. Try again in ${s}s`,
+    acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
@@ -164,7 +176,9 @@ function route() {
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
   $("hlogo").hidden = reading;
-  document.querySelectorAll("#nav button").forEach((b) =>
+  $("menuBtn").hidden = reading;
+  document.body.classList.remove("menu");
+  document.querySelectorAll("#drawer [data-go]").forEach((b) =>
     b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
@@ -683,6 +697,7 @@ function applyLang() {
   document.title = t("app");
   fillReciters();
   buildSegs();
+  renderAuth();
   route();
 }
 
@@ -708,8 +723,111 @@ $("hide").onclick = () => {
 };
 $("q").oninput = (e) => { query = e.target.value; showList(); };
 document.querySelectorAll("#tabs button").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; showList(); }; });
-document.querySelectorAll("#nav button").forEach((b) => { b.onclick = () => { location.hash = b.dataset.go; }; });
+document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () => { document.body.classList.remove("menu"); if (location.hash === b.dataset.go || (!location.hash && !b.dataset.go)) return route(); location.hash = b.dataset.go; }; });
+$("menuBtn").onclick = () => document.body.classList.add("menu");
+$("scrim").onclick = () => document.body.classList.remove("menu");
 addEventListener("hashchange", () => { finish(); stopPlay(); route(); });
+
+/* ---------- الحساب وتسجيل الدخول ---------- */
+// الحساب محفوظ على الجهاز فقط (كلمة السر بتتخزن مشفّرة بـ PBKDF2 ولا تنحفظ نصاً)
+const enc = new TextEncoder();
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const ITER = 200000;
+async function hashPass(pass, salt, iter = ITER) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256)));
+}
+const getAcct = () => { try { return JSON.parse(store.get("acct")); } catch { return null; } };
+async function saveAcct(name, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  store.set("acct", JSON.stringify({ name, salt: b64(salt), hash: await hashPass(pass, salt), iter: ITER }));
+}
+async function verifyPass(pass) {
+  const a = getAcct();
+  return !!a && (await hashPass(pass, unb64(a.salt), a.iter)) === a.hash;
+}
+const retext = (el) => { el.textContent = t(el.dataset.i); };
+function lockWait() { return Math.ceil(((+store.get("lockUntil") || 0) - Date.now()) / 1000); }
+// يسجّل محاولة غلط؛ بعد 5 محاولات ينتظر 30 ثانية
+function failAttempt() {
+  const f = (+store.get("fails") || 0) + 1;
+  if (f >= 5) { store.set("fails", "0"); store.set("lockUntil", String(Date.now() + 30000)); return t("errLocked", 30); }
+  store.set("fails", String(f));
+  return t("errWrong");
+}
+function renderAuth() {
+  const a = getAcct();
+  const create = !a;
+  $("authTitle").dataset.i = create ? "acctTitleNew" : "acctTitleLogin";
+  $("authGo").dataset.i = create ? "acctCreate" : "acctLogin";
+  retext($("authTitle")); retext($("authGo"));
+  $("authName").readOnly = !create;
+  if (!create) $("authName").value = a.name;
+  $("authPass2").hidden = !create;
+  $("authForgot").hidden = create;
+  $("authPass").autocomplete = create ? "new-password" : "current-password";
+  $("authMsg").textContent = "";
+  if (a) {
+    $("dName").textContent = a.name;
+    $("dAvatar").textContent = [...a.name][0] || "";
+    $("acctNameShow").textContent = a.name;
+  }
+}
+function unlock(remember) {
+  store.set("sess", remember ? "1" : "");
+  document.documentElement.classList.remove("locked");
+  $("authPass").value = $("authPass2").value = "";
+  renderAuth();
+}
+function logout() {
+  store.set("sess", "");
+  document.body.classList.remove("menu");
+  finish(); stopPlay();
+  document.documentElement.classList.add("locked");
+  renderAuth();
+}
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("authMsg");
+  const wait = lockWait();
+  if (wait > 0) return void (msg.textContent = t("errLocked", wait));
+  const pass = $("authPass").value;
+  if (!getAcct()) {
+    const name = $("authName").value.trim();
+    if (!name) return void (msg.textContent = t("errName"));
+    if (pass.length < 6) return void (msg.textContent = t("errShortPass"));
+    if (pass !== $("authPass2").value) return void (msg.textContent = t("errMismatch"));
+    await saveAcct(name, pass);
+  } else if (!(await verifyPass(pass))) {
+    return void (msg.textContent = failAttempt());
+  }
+  store.set("fails", "0");
+  unlock($("authRemember").checked);
+};
+$("authForgot").onclick = () => {
+  if (!confirm(t("acctResetConfirm"))) return;
+  store.set("acct", ""); store.set("sess", ""); $("authName").value = "";
+  renderAuth();
+};
+$("authLang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("lang", lang); applyLang(); };
+$("logoutBtn").onclick = logout;
+$("logoutBtn2").onclick = logout;
+$("pwGo").onclick = async () => {
+  const m = $("pwMsg");
+  m.classList.remove("ok");
+  const wait = lockWait();
+  if (wait > 0) return void (m.textContent = t("errLocked", wait));
+  const next = $("pwNew").value;
+  if (!(await verifyPass($("pwCur").value))) return void (m.textContent = failAttempt());
+  if (next.length < 6) return void (m.textContent = t("errShortPass"));
+  if (next !== $("pwNew2").value) return void (m.textContent = t("errMismatch"));
+  await saveAcct(getAcct().name, next);
+  store.set("fails", "0");
+  $("pwCur").value = $("pwNew").value = $("pwNew2").value = "";
+  m.classList.add("ok");
+  m.textContent = t("acctChanged");
+};
 
 applyTheme();
 setSize(+store.get("size") || 28);
