@@ -1,0 +1,59 @@
+// يجهّز مجلد www: النص + الخط + محرك التسميع + النموذج (ينزل مرة واحدة وقت البناء)
+import { mkdir, readFile, writeFile, copyFile, rm, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { build } from "esbuild";
+import { PageList, SurahList, JuzList } from "quran-meta/hafs";
+import { MODEL_REGISTRY } from "@tilawa/core";
+
+const tierName = process.env.TIER || "lite"; // lite للموبايل (25MB) ، full للكمبيوتر (68MB)
+const noModel = process.argv.includes("--no-model");
+const core = "node_modules/@tilawa/core";
+const ortDir = "node_modules/onnxruntime-web/dist";
+
+await rm("www", { recursive: true, force: true });
+await mkdir("www/v3/reference", { recursive: true });
+await mkdir("www/v3/runtime/ort", { recursive: true });
+
+// النص العثماني (Tanzil) بنفس ترقيم الكلمات الذي يستعمله المحرك
+const ref = JSON.parse(await readFile(`${core}/assets/ref-v3.json`, "utf8"));
+const surahs = SurahList.slice(1, 115).map((s) => s[4]);
+const data = {
+  ayahs: ref.ayahs.map((a) => [a.s, a.a, a.w.join(" ")]),
+  surahs,
+  pages: PageList.slice(1, 606), // أول آية (ترقيم عام يبدأ من 1) لكل صفحة
+  juz: JuzList.slice(1, 31),
+  meccan: SurahList.slice(1, 115).map((s) => (s[5] ? 1 : 0)),
+};
+await writeFile("www/data.json", JSON.stringify(data));
+
+await copyFile(`${core}/assets/ref-v3.json`, "www/v3/reference/ref-v3.json");
+for (const f of await readdir(ortDir))
+  if (/^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/.test(f)) await copyFile(`${ortDir}/${f}`, `www/v3/runtime/ort/${f}`);
+await copyFile("node_modules/@fontsource/amiri-quran/files/amiri-quran-arabic-400-normal.woff2", "www/quran.woff2");
+await copyFile("src/index.html", "www/index.html");
+await copyFile("src/style.css", "www/style.css");
+await copyFile("src/logo.png", "www/logo.png");
+
+await build({
+  entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
+  outfile: "www/app.js", define: {
+    __TIER__: JSON.stringify(tierName),
+    __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
+    __REPO__: JSON.stringify(process.env.GITHUB_REPOSITORY || ""),
+    __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
+  },
+});
+
+if (!noModel) {
+  const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
+  const rel = tier.base + tier.manifest.file;
+  const url = "https://tilawa.dev/v3/" + rel;
+  console.log("تنزيل النموذج:", url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`فشل تنزيل النموذج: ${res.status}`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (createHash("sha256").update(bytes).digest("hex") !== tier.sha256) throw new Error("النموذج تالف (sha256)");
+  await mkdir(`www/v3/${tier.base}`, { recursive: true });
+  await writeFile(`www/v3/${rel}`, bytes);
+}
+console.log("www جاهز ✔");
