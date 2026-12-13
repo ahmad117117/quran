@@ -83,8 +83,7 @@ ol li::marker { color:var(--gold); font-weight:600; }
 .feat div { padding:16px 0; border-bottom:1px solid var(--line); }
 .feat dt { font-weight:600; margin-bottom:2px; }
 .feat dd { margin:0; color:var(--muted); font-size:15.5px; }
-footer { border-top:1px solid var(--line); padding:28px 0 44px; color:var(--muted); font-size:14px; display:flex; flex-wrap:wrap; gap:8px 28px; justify-content:space-between; }
-footer a { text-underline-offset:3px; }
+.end { height:40px; }
 
 @media (max-width:860px) {
   .hero { grid-template-columns:1fr; gap:36px; padding-bottom:48px; }
@@ -174,10 +173,7 @@ footer a { text-underline-offset:3px; }
     </dl>
   </section>
 
-  <footer>
-    <span data-t="credits"></span>
-    <a href="https://github.com/ahmad117117/quran/releases" data-t="all"></a>
-  </footer>
+  <div class="end"></div>
 </div>
 
 <script>
@@ -197,11 +193,11 @@ const T = {
     and1: "نزّل ملف APK من الزر فوق.",
     and2: "افتحه، ولما يسألك اسمح بتثبيت التطبيقات من هالمصدر.",
     and3: "اضغط تثبيت.",
-    and4: "التحديثات بتجي لحالها: لما ينزل إصدار جديد بيطلع شريط أخضر فيه زر «حدّث».",
+    and4: "لما ينزل إصدار جديد بيطلع بالتطبيق شريط أخضر فيه زر «حدّث». الزر بيفتح هالصفحة، نزّل منها الملف وثبّته فوق القديم.",
     win1: "نزّل ملف QuranTasmee-Setup.exe من الزر فوق.",
     win2: "شغّله. إذا طلع تحذير SmartScreen اضغط «More info» ثم «Run anyway». بيطلع التحذير لأن الملف مو موقّع بشهادة مدفوعة.",
     win3: "كمّل التثبيت وافتح التطبيق من سطح المكتب.",
-    win4: "لتحديث التطبيق نزّل أحدث ملف وثبّته فوق القديم، ما بتحتاج تحذف شي.",
+    win4: "لما ينزل إصدار جديد بيطلع بالتطبيق شريط أخضر فيه زر «حدّث» بيفتح هالصفحة. نزّل منها أحدث ملف وثبّته فوق القديم، ما بتحتاج تحذف شي.",
     featH: "شو فيه",
     f1t: "تسميع بالمايك", f1d: "محرك التسميع شغّال داخل التطبيق، بيتابع قراءتك كلمة بكلمة وبينبّهك عالغلط فوراً.",
     f2t: "من آية لآية", f2d: "حدّد البداية والنهاية، واسمع أو سمّع المقطع اللي بدك ياه بس.",
@@ -209,7 +205,6 @@ const T = {
     f4t: "تنزيل للاستماع بدون نت", f4d: "نزّل السور اللي بدك ياها واسمعها بدون إنترنت.",
     f5t: "علامة «وين وصلت»", f5d: "التطبيق بيحط علامة عند آخر آية وصلت لها، وبتكمّل منها بضغطة وحدة.",
     f6t: "حساب بكود أو جوجل", f6d: "سجّل بالبريد مع كود تحقق، أو ادخل بحساب جوجل.",
-    credits: "النص: Tanzil · محرك التسميع: Tilawa · الصوت: alquran.cloud", all: "كل الإصدارات",
     lang: "English", build: (n, d) => `الإصدار ${n}${d ? " · " + d : ""}`, mb: "ميغا", soon: "غير متوفر بعد",
   },
   en: {
@@ -223,11 +218,11 @@ const T = {
     and1: "Download the APK file with the button above.",
     and2: "Open it, and when Android asks, allow installing apps from this source.",
     and3: "Tap Install.",
-    and4: "Updates arrive on their own: when a new version is out, a green bar with an Update button appears.",
+    and4: "When a new version is out, a green bar with an Update button appears in the app. The button opens this page: download the file and install it over the old one.",
     win1: "Download QuranTasmee-Setup.exe with the button above.",
     win2: "Run it. If Windows SmartScreen warns you, click “More info” then “Run anyway”. The warning appears because the file isn't signed with a paid certificate.",
     win3: "Finish the setup and open the app from your desktop.",
-    win4: "To update, download the latest file and install it over the old one. No need to uninstall.",
+    win4: "When a new version is out, a green bar with an Update button appears in the app and opens this page. Download the latest file and install it over the old one. No need to uninstall.",
     featH: "What's inside",
     f1t: "Recitation with the mic", f1d: "The recitation engine runs inside the app. It follows you word by word and flags mistakes right away.",
     f2t: "From ayah to ayah", f2d: "Pick a start and an end, then listen to or recite just that passage.",
@@ -235,7 +230,6 @@ const T = {
     f4t: "Download for offline listening", f4d: "Download the surahs you want and listen without internet.",
     f5t: "“Where I stopped” bookmark", f5d: "The app marks the last ayah you reached, and you continue from it in one tap.",
     f6t: "Email code or Google sign-in", f6d: "Sign up with your email and a verification code, or sign in with Google.",
-    credits: "Text: Tanzil · Engine: Tilawa · Audio: alquran.cloud", all: "All releases",
     lang: "العربية", build: (n, d) => `Version ${n}${d ? " · " + d : ""}`, mb: "MB", soon: "Not available yet",
   },
 };
