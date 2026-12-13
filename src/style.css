@@ -194,3 +194,9 @@ button.google { display:flex; align-items:center; justify-content:center; gap:10
 .g-ico { stroke:none; width:20px; height:20px; }
 .field.code { letter-spacing:.35em; text-align:center; font-size:20px; }
 .auth-card .hint { margin:0 0 4px; line-height:1.7; }
+
+.search .find { border:0; background:transparent; color:var(--muted); padding:6px; border-radius:50%; display:grid; place-items:center; }
+.search .find svg { width:22px; height:22px; }
+.search .find.on { background:#d33; color:#fff; animation:pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity:.6; } }
+.findmsg { margin:-4px 2px 12px; font-size:14px; color:var(--muted); }
