@@ -405,19 +405,33 @@ async function start() {
   }
 }
 
+const GRACE_MS = 600;   // مدة الانتظار قبل تأكيد الغلط. زيدها إذا رجعت أخطاء كاذبة، وقلّلها إذا بدك أسرع
+
 async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const seg = segments[index];
   const session = tilawa.startMemorization(
     { surah: seg.surah, fromAyah, toAyah: seg.toAyah },
-    { confirm: { after: "next-word" }, minConfidence: 0 },
+    { minConfidence: 0 },   // شلت confirm: next-word لأنه هو اللي بيبطّئ
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null };
+  const me = {
+    session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null,
+    at: firstOfSurah[seg.surah] + fromAyah - 1, jumpTo: -1, jumpN: 0, pending: new Map(),
+  };
 
   session.subscribe((e) => {
     if (e.type === "position") {
       const w = e.observed[0]?.word;
       if (!w || e.state !== "locked") return;
+      // تجاهل القفزة المفاجئة لآية ثانية (كلمات مكررة)، إلا إذا ثبتت 4 مرات
+      const gi = firstOfSurah[w.surah] + w.ayah - 1;
+      if (gi !== me.at && gi !== me.at + 1) {
+        me.jumpN = gi === me.jumpTo ? me.jumpN + 1 : 1;
+        me.jumpTo = gi;
+        if (me.jumpN < 4) return;
+      }
+      me.jumpN = 0;
+      me.at = gi;
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
@@ -436,15 +450,26 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     } else if (e.type === "checker") {
       const el = wordEl(e.location);
       if (e.state === "confirmed" || e.state === "suspected") {
-        if (!mistakes.has(e.id)) alarm();
-        mistakes.set(e.id, el);
-        el?.classList.add("bad");
-        el?.classList.remove("warn");
-      } else if (e.state === "resolved" || e.state === "uncertain") {
+        if (mistakes.has(e.id) || me.pending.has(e.id)) return;
+        el?.classList.add("warn");   // أصفر مؤقت
+        me.pending.set(e.id, setTimeout(() => {
+          me.pending.delete(e.id);
+          if (run !== me) return;
+          mistakes.set(e.id, el);
+          alarm();
+          el?.classList.add("bad");
+          el?.classList.remove("warn");
+          setStatus(t("listening", num(mistakes.size)));
+        }, GRACE_MS));
+        return;
+      }
+      if (e.state === "resolved" || e.state === "uncertain") {
+        clearTimeout(me.pending.get(e.id));
+        me.pending.delete(e.id);
         mistakes.delete(e.id);
         el?.classList.remove("bad", "warn");
+        if (run === me) setStatus(t("listening", num(mistakes.size)));
       }
-      if (run === me) setStatus(t("listening", num(mistakes.size)));
     }
   });
 
@@ -1059,3 +1084,69 @@ async function checkUpdate() {
   } catch {}
 }
 checkUpdate();
+
+/* ---------- البحث بالصوت: احكِ آية وبياخدك للصفحة والآية ---------- */
+const nq = (s) => s
+  .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+  .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+  .replace(/[^\u0621-\u064A\s]/g, " ").replace(/\s+/g, " ").trim();
+
+let vIndex = null;
+const buildIndex = () => (vIndex ??= ayahs.map((v) => {
+  const w = nq(v.words.join(" ")).split(" ");
+  return { u: new Set(w), b: new Set(w.slice(1).map((x, i) => w[i] + " " + x)) };
+}));
+
+function findAyah(text) {
+  const q = nq(text).split(" ").filter(Boolean);
+  if (q.length < 2) return { i: -1, s: 0 };
+  const bq = q.slice(1).map((x, i) => q[i] + " " + x);
+  let best = -1, top = 0;
+  buildIndex().forEach((d, i) => {
+    let s = 0;
+    for (const x of q) if (d.u.has(x)) s++;
+    for (const x of bq) if (d.b.has(x)) s += 2;
+    s /= q.length + 2 * bq.length;
+    if (s > top) { top = s; best = i; }
+  });
+  return { i: best, s: top };
+}
+
+function gotoAyah(i) {
+  const h = `#/p/${pageOf[i]}`;
+  jump = i;
+  if (location.hash === h) route(); else location.hash = h;
+}
+
+function voiceSearch(btn) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return alert("البحث بالصوت مو مدعوم على هالجهاز/المتصفح");
+  const rec = new SR();
+  rec.lang = "ar-SA";
+  rec.maxAlternatives = 5;
+  btn.textContent = "👂";
+  btn.disabled = true;
+  rec.onresult = (ev) => {
+    let best = { i: -1, s: 0 };
+    for (const alt of ev.results[0]) {
+      const r = findAyah(alt.transcript);
+      if (r.s > best.s) best = r;
+    }
+    if (best.s >= 0.45) gotoAyah(best.i);
+    else alert("ما قدرت أعرف الآية. احكِ كم كلمة أكتر وبصوت أوضح");
+  };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed") alert(t("micDenied"));
+    else if (e.error !== "no-speech" && e.error !== "aborted") alert("تعذّر البحث بالصوت: " + e.error);
+  };
+  rec.onend = () => { btn.textContent = "🎙️"; btn.disabled = false; };
+  rec.start();
+}
+
+const vb = document.createElement("button");
+vb.type = "button";
+vb.textContent = "🎙️";
+vb.title = "ابحث عن آية بالصوت";
+vb.style.cssText = "font-size:22px;padding:6px 12px;margin-inline-start:8px;border-radius:12px;border:1px solid currentColor;background:transparent;cursor:pointer";
+$("q").after(vb);
+vb.onclick = () => voiceSearch(vb);
