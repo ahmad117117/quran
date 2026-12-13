@@ -67,7 +67,6 @@ const STR = {
     offlineHint: "الأصوات المنزّلة تشتغل بدون إنترنت.",
     language: "اللغة", theme: "المظهر", themeAuto: "تلقائي", themeLight: "فاتح", themeDark: "داكن",
     textSize: "حجم الخط",
-    credits: "النص: Tanzil · محرك التسميع: Tilawa · الصوت: alquran.cloud",
     resumeAt: (s, a) => `متابعة: ${s} · آية ${a}`,
     rangeFrom: "من آية", rangeTo: "إلى آية", markHere: "علّم هون",
     rangeStatus: (a, b) => `النطاق: من ${a} إلى ${b} — اضغط المايك أو ▶`,
@@ -115,7 +114,6 @@ const STR = {
     offlineHint: "Downloaded audio plays without internet.",
     language: "Language", theme: "Appearance", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark",
     textSize: "Text size",
-    credits: "Text: Tanzil · Engine: Tilawa · Audio: alquran.cloud",
     resumeAt: (s, a) => `Continue: ${s} · ayah ${a}`,
     rangeFrom: "From ayah", rangeTo: "To ayah", markHere: "Bookmark",
     rangeStatus: (a, b) => `Range: ${a} to ${b} — tap the mic or ▶`,
@@ -1037,22 +1035,26 @@ initAuth(redirected);
 
 
 /* ---------- التحديث ---------- */
-// بعد كل بناء على GitHub بينزل إصدار جديد (Release). التطبيق بيفحصه عند الفتح، وإذا في أحدث بيطلع شريط "حدّث"
-// والتحديث بينزّل فوق النسخة القديمة بدون حذف (نفس التوقيع + رقم إصدار أكبر)
+// بعد كل بناء على GitHub بينزل إصدار جديد (Release). التطبيق (موبايل ولابتوب) بيفحصه عند الفتح،
+// وإذا في أحدث بيطلع شريط "حدّث" وزره بيفتح صفحة التحميل بالمتصفح
 $("ver").textContent = __BUILD__ !== "0" ? `v${__VERSION__} (${__BUILD__})` : "";
+const isDesktop = /Electron/.test(navigator.userAgent);
+async function openSite(url) {
+  if (isDesktop) { window.open(url); return; }
+  try { await Browser.open({ url }); } catch { window.open(url, "_blank"); }
+}
 async function checkUpdate() {
-  if (!__REPO__ || __BUILD__ === "0" || /Electron/.test(navigator.userAgent)) return;
+  if (!__REPO__ || __BUILD__ === "0") return;
   try {
     const r = await fetch(`https://api.github.com/repos/${__REPO__}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
     if (!r.ok) return;
     const rel = await r.json();
     const n = Number(String(rel.tag_name).replace(/\D/g, ""));
-    const apk = rel.assets?.find((a) => /\.apk$/i.test(a.name));
-    if (!apk || !(n > Number(__BUILD__))) return;
+    if (!(n > Number(__BUILD__))) return;
+    const [owner, repo] = __REPO__.split("/");
+    const site = `https://${owner}.github.io/${repo}/`;
     $("update").hidden = false;
-    $("updateBtn").onclick = async () => {
-      try { await Browser.open({ url: apk.browser_download_url }); } catch { window.open(apk.browser_download_url, "_blank"); }
-    };
+    $("updateBtn").onclick = () => openSite(site);
     $("updateX").onclick = () => { $("update").hidden = true; };
   } catch {}
 }
