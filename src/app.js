@@ -49,6 +49,10 @@ const STR = {
     errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
+    sensTitle: "سرعة كشف الغلط", sensHint: "الأسرع يكشف بسرعة لكن ممكن يغلط أحياناً. الدقيق أبطأ وأضمن.",
+    sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق",
+    micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
+    findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -96,6 +100,10 @@ const STR = {
     errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
+    sensTitle: "Mistake detection speed", sensHint: "Faster flags sooner but may be wrong sometimes. Precise is slower and surer.",
+    sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise",
+    micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…",
+    findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
@@ -379,8 +387,62 @@ function loadEngine() {
   return engine;
 }
 
+
+/* ---------- البحث بالقراءة (المايك) ---------- */
+let finder = null;
+async function stopFind() {
+  const f = finder;
+  if (!f) return;
+  finder = null;
+  clearTimeout(f.timer);
+  $("findBtn").classList.remove("on");
+  try { await f.mic?.stop(); } catch {}
+  try { f.session?.dispose(); } catch {}
+  f.prepared?.release?.();
+}
+async function startFind() {
+  if (finder) return stopFind();
+  if (run || busy) return setStatus(t("stopMicFirst"));
+  stopPlay();
+  const f = (finder = { prepared: prepareMicrophone(), mic: null, session: null, timer: null, hits: [] });
+  $("findBtn").classList.add("on");
+  const out = $("findMsg");
+  out.hidden = false;
+  out.textContent = t("findPrep");
+  try {
+    const tilawa = await loadEngine();
+    if (finder !== f) return;
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1200 }, minConfidence: 0.5 }));
+    session.subscribe((e) => {
+      if (finder !== f || e.type !== "position") return;
+      const c = e.observed[0];
+      if (e.state !== "locked" || !c) return f.hits.length = 0;
+      const s = c.span?.start || c.word;
+      f.hits.push(s);
+      f.hits.splice(0, f.hits.length - 3);
+      // ثبات: 3 قراءات متتالية بنفس الآية
+      if (f.hits.length < 3 || !f.hits.every((x) => x.surah === s.surah && x.ayah === s.ayah)) return;
+      const idx = firstOfSurah[s.surah] + s.ayah - 1;
+      stopFind().then(() => {
+        out.textContent = t("findDone", sname(s.surah), num(s.ayah));
+        jump = idx;
+        const h = `#/p/${pageOf[idx]}`;
+        if (location.hash === h) route(); else location.hash = h;
+      });
+    });
+    f.mic = await tilawa.listen(session, { prepared: f.prepared });
+    if (finder !== f) return f.mic.stop();
+    out.textContent = t("findListen");
+    f.timer = setTimeout(() => { if (finder === f) { stopFind(); out.textContent = t("findNone"); } }, 25000);
+  } catch (err) {
+    if (finder === f) await stopFind();
+    out.textContent = err?.reason === "denied" ? t("micDenied") : t("err", err?.message || err);
+  }
+}
+
 async function start() {
   if (busy || run) return;
+  if (finder) await stopFind();
   stopPlay();
   busy = true;
   lockRange();
@@ -405,33 +467,39 @@ async function start() {
   }
 }
 
-const CONFIRM_MS = 700;   // مدة تأكيد الغلط بالميلي ثانية (الافتراضي بالمكتبة 2500). زيدها إذا رجعت أخطاء كاذبة، وقلّلها إذا بدك أسرع
+// سرعة التأكيد: كم نستنى قبل ما نحكم إنه غلط (بدل الانتظار للكلمة التالية)
+const SENS = { fast: { ms: 700, c: 0.4 }, mid: { ms: 1200, c: 0.5 }, slow: { ms: 2200, c: 0.6 } };
+const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");
+const policyFor = () => ({ confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c });
+// ترتيب الكلمة داخل المصحف (للمقارنة بين المواقع)
+const wordPos = (w) => (firstOfSurah[w.surah] + w.ayah - 1) * 1000 + w.word;
+const inSeg = (w, seg, fromAyah) => w && w.surah === seg.surah && w.ayah >= fromAyah && w.ayah <= seg.toAyah;
 
 async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const seg = segments[index];
   const session = tilawa.startMemorization(
     { surah: seg.surah, fromAyah, toAyah: seg.toAyah },
-    { confirm: { after: "delay", ms: CONFIRM_MS }, minConfidence: 0 },
+    policyFor(),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = {
-    session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null,
-    at: firstOfSurah[seg.surah] + fromAyah - 1, jumpTo: -1, jumpN: 0,
-  };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null };
 
   session.subscribe((e) => {
     if (e.type === "position") {
       const w = e.observed[0]?.word;
       if (!w || e.state !== "locked") return;
-      // تجاهل القفزة المفاجئة لآية ثانية (كلمات مكررة)، إلا إذا ثبتت 4 مرات
-      const gi = firstOfSurah[w.surah] + w.ayah - 1;
-      if (gi !== me.at && gi !== me.at + 1) {
-        me.jumpN = gi === me.jumpTo ? me.jumpN + 1 : 1;
-        me.jumpTo = gi;
-        if (me.jumpN < 4) return;
+      if (!inSeg(w, seg, fromAyah)) return;          // خارج الآيات المختارة: تجاهل
+      // الكلمات المكررة: ما نقفز بعيد إلا إذا تكرر نفس الموقع 3 مرات ورا بعض
+      if (me.reached) {
+        const d = wordPos(w) - wordPos(me.reached);
+        const near = d >= -2 && d <= 12 + (w.ayah !== me.reached.ayah ? 1000 : 0) && Math.abs(w.ayah - me.reached.ayah) <= 1;
+        if (!near) {
+          const same = me.cand && wordPos(me.cand.w) === wordPos(w);
+          me.cand = { w, n: same ? me.cand.n + 1 : 1 };
+          if (me.cand.n < 3) return;
+        }
+        me.cand = null;
       }
-      me.jumpN = 0;
-      me.at = gi;
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
@@ -448,11 +516,11 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       if (w.ayah === seg.toAyah && w.word === lastAyah.words.length && !me.timer)
         me.timer = setTimeout(() => finish(me, true), 2500);
     } else if (e.type === "checker") {
+      if (!inSeg(e.location, seg, fromAyah)) return;
+      if (e.state === "suspected") return;           // التخمين الأولي ما بنعرضه
       const el = wordEl(e.location);
-      if (e.state === "suspected") {
-        if (!mistakes.has(e.id)) el?.classList.add("warn");   // أصفر بدون صفّارة
-      } else if (e.state === "confirmed") {
-        if (!mistakes.has(e.id)) alarm();                    // الصفّارة بس عند التأكيد
+      if (e.state === "confirmed") {
+        if (!mistakes.has(e.id)) alarm();
         mistakes.set(e.id, el);
         el?.classList.add("bad");
         el?.classList.remove("warn");
@@ -799,6 +867,7 @@ const seg = (el, opts, cur, set) =>
     return b;
   }));
 function buildSegs() {
+  seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => store.set("sens", v));
   seg($("segLang"), [["ar", "العربية"], ["en", "English"]], lang, (v) => { lang = v; store.set("lang", v); applyLang(); });
   seg($("segTheme"), [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]],
     store.get("theme") || "auto", (v) => { store.set("theme", v); applyTheme(); buildSegs(); });
@@ -830,6 +899,7 @@ function go(delta) {
   location.replace(`#/${view.type}/${n}`);
 }
 $("mic").onclick = () => (run ? finish() : start());
+$("findBtn").onclick = startFind;
 $("play").onclick = togglePlay;
 $("back").onclick = () => { location.hash = ""; };
 $("prev").onclick = () => go(-1);
@@ -857,7 +927,7 @@ document.querySelectorAll("#tabs button").forEach((b) => { b.onclick = () => { t
 document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () => { document.body.classList.remove("menu"); if (location.hash === b.dataset.go || (!location.hash && !b.dataset.go)) return route(); location.hash = b.dataset.go; }; });
 $("menuBtn").onclick = () => document.body.classList.add("menu");
 $("scrim").onclick = () => document.body.classList.remove("menu");
-addEventListener("hashchange", () => { finish(); stopPlay(); route(); });
+addEventListener("hashchange", () => { if (finder) stopFind(); finish(); stopPlay(); route(); });
 
 /* ---------- الحساب وتسجيل الدخول (Supabase: كود تحقق + كلمة سر + جوجل) ---------- */
 let step = "login";      // login | email | code | set
@@ -1075,66 +1145,3 @@ async function checkUpdate() {
   } catch {}
 }
 checkUpdate();
-
-/* ---------- البحث بالصوت: احكِ آية وبياخدك للصفحة والآية (بمحرك المكتبة، أوفلاين) ---------- */
-let voiceRun = null;
-
-function gotoAyah(i) {
-  const h = `#/p/${pageOf[i]}`;
-  jump = i;
-  if (location.hash === h) route(); else location.hash = h;
-}
-
-async function stopVoice() {
-  const me = voiceRun;
-  if (!me) return;
-  voiceRun = null;
-  clearTimeout(me.timer);
-  me.btn.textContent = "🎙️";
-  me.stopped = true;
-  if (me.mic) {
-    await me.mic.stop();
-    me.session.dispose();
-  }
-}
-
-async function voiceSearch(btn) {
-  if (voiceRun) return stopVoice();
-  if (run || busy) return;
-  busy = true;
-  const prepared = prepareMicrophone();   // لازم تكون مباشرة داخل ضغطة الزر
-  btn.textContent = "…";
-  try {
-    const tilawa = await loadEngine();
-    const session = tilawa.startFreeRecitation();   // بدون تحديد سورة
-    const me = (voiceRun = { session, mic: null, btn, last: -1, n: 0, timer: null, stopped: false });
-    session.subscribe((e) => {
-      if (me.stopped || e.type !== "position" || e.state !== "locked") return;
-      const w = e.observed[0]?.word;
-      if (!w) return;
-      const gi = firstOfSurah[w.surah] + w.ayah - 1;
-      me.n = gi === me.last ? me.n + 1 : 1;
-      me.last = gi;
-      if (me.n >= 2) { stopVoice(); gotoAyah(gi); }   // ثبتت على نفس الآية مرتين
-    });
-    me.mic = await tilawa.listen(session, { prepared });
-    if (me.stopped) { await me.mic.stop(); me.session.dispose(); return; }
-    btn.textContent = "👂";
-    me.timer = setTimeout(() => { stopVoice(); alert("ما قدرت أعرف الآية. احكِ كم كلمة أكتر وبصوت أوضح"); }, 20000);
-  } catch (e) {
-    prepared.release();
-    voiceRun = null;
-    btn.textContent = "🎙️";
-    alert(e?.reason === "denied" ? t("micDenied") : t("err", e?.message || e));
-  } finally {
-    busy = false;
-  }
-}
-
-const vb = document.createElement("button");
-vb.type = "button";
-vb.textContent = "🎙️";
-vb.title = "ابحث عن آية بالصوت";
-vb.style.cssText = "font-size:22px;padding:6px 12px;margin-inline-start:8px;border-radius:12px;border:1px solid currentColor;background:transparent;cursor:pointer";
-$("q").after(vb);
-vb.onclick = () => voiceSearch(vb);
