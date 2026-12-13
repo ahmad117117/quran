@@ -505,13 +505,19 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       me.reached = w;
       $("text").querySelector(".cur")?.classList.remove("cur");
       el.classList.add("cur");
-      // أظهر كل الكلمات حتى الكلمة الحالية (لوضع الإخفاء)
-      for (const x of $("text").querySelectorAll(".w")) {
+      // أظهر كل الكلمات حتى الكلمة الحالية (نكمل من آخر نقطة بدل ما نعيد المرور على كل الصفحة)
+      me.words ??= [...$("text").querySelectorAll(".w")].filter((x) => {
         const [s, a] = x.dataset.k.split(":").map(Number);
-        if (s === seg.surah && a >= fromAyah) x.classList.add("shown");
-        if (x === el) break;
+        return s === seg.surah && a >= fromAyah;
+      });
+      const at = me.words.indexOf(el);
+      if (at >= 0) {
+        for (let i = me.shownTo ?? 0; i <= at; i++) me.words[i].classList.add("shown");
+        me.shownTo = Math.max(me.shownTo ?? 0, at);
       }
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      // مرر فقط إذا الكلمة قربت من حافة الشاشة (مو عند كل كلمة)
+      const r = el.getBoundingClientRect();
+      if (r.top < innerHeight * 0.25 || r.bottom > innerHeight * 0.7) el.scrollIntoView({ block: "center", behavior: "smooth" });
       // وصل لآخر كلمة بالمقطع
       if (w.ayah === seg.toAyah && w.word === lastAyah.words.length && !me.timer)
         me.timer = setTimeout(() => finish(me, true), 2500);
