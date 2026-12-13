@@ -56,7 +56,8 @@
     </div>
   </section>
   <button id="resume" class="resume" hidden></button>
-  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"></label>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"><button id="findBtn" class="find" type="button" data-t="micFind" aria-label="بحث بالقراءة"><svg><use href="#i-mic"/></svg></button></label>
+  <p id="findMsg" class="findmsg" hidden></p>
   <nav id="tabs" class="seg">
     <button data-tab="surahs" class="on" data-i="surahs"></button>
     <button data-tab="juz" data-i="juz"></button>
@@ -94,6 +95,11 @@
       <button id="pwGo" class="primary" data-i="acctChange"></button>
       <button id="logoutBtn2" class="danger" data-i="acctLogout"></button>
     </div>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="sensTitle"></label>
+    <nav id="segSens" class="seg"></nav>
+    <small data-i="sensHint"></small>
   </section>
   <section class="card">
     <div class="switch-row">
