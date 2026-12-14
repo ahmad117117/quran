@@ -1,4 +1,5 @@
-import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
+import { createTilawa, prepareMicrophone } from "@tilawa/core/web";
+import * as ort from "onnxruntime-web/all"; 
 import { Browser } from "@capacitor/browser";
 import * as A from "./auth.js";
 
@@ -435,14 +436,22 @@ let run = null;   // جلسة التسميع الحالية
 let busy = false;
 
 function loadEngine() {
-  engine ??= createTilawa({
+  // الاستدلال داخل worker حتى ما يتجمد الخيط الرئيسي (الواجهة) على الجوالات الضعيفة؛ وإذا فشل نرجع للخيط الرئيسي تلقائياً
+  const useProxy = store.get("noproxy") !== "1";
+  try { ort.env.wasm.proxy = useProxy; } catch {}
+  const make = () => createTilawa({
     assetBase: new URL("v3/", location.href).href,   // كل الملفات من داخل التطبيق
     wasmPaths: new URL("v3/runtime/ort/", location.href).href,
     tier: __TIER__,
     ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
     telemetry: false,
     storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
-  }).catch((e) => { engine = null; throw e; });
+  });
+  engine ??= make().catch((e) => {
+    engine = null;
+    if (useProxy) { store.set("noproxy", "1"); location.reload(); }
+    throw e;
+  });
   return engine;
 }
 

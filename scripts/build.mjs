@@ -29,6 +29,7 @@ await writeFile("www/data.json", JSON.stringify(data));
 await copyFile(`${core}/assets/ref-v3.json`, "www/v3/reference/ref-v3.json");
 for (const f of await readdir(ortDir))
   if (/^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/.test(f)) await copyFile(`${ortDir}/${f}`, `www/v3/runtime/ort/${f}`);
+await copyFile(`${ortDir}/ort.all.bundle.min.mjs`, "www/v3/runtime/ort/ort.all.bundle.min.mjs");
 await copyFile("node_modules/@fontsource/amiri-quran/files/amiri-quran-arabic-400-normal.woff2", "www/quran.woff2");
 await copyFile("src/index.html", "www/index.html");
 await copyFile("src/style.css", "www/style.css");
@@ -36,6 +37,7 @@ await copyFile("src/logo.png", "www/logo.png");
 
 await build({
   entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
+  plugins: [{ name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } }],
   outfile: "www/app.js", define: {
     __TIER__: JSON.stringify(tierName),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
