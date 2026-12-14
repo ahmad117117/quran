@@ -469,15 +469,7 @@ async function startFind() {
     const tilawa = await loadEngine();
     if (finder !== f) return;
     const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1200 }, minConfidence: 0.5 }));
-    session.subscribe((e) => {
-      if (finder !== f || e.type !== "position") return;
-      const c = e.observed[0];
-      if (e.state !== "locked" || !c) return f.hits.length = 0;
-      const s = c.span?.start || c.word;
-      f.hits.push(s);
-      f.hits.splice(0, f.hits.length - 3);
-      // ثبات: 3 قراءات متتالية بنفس الآية
-      if (f.hits.length < 3 || !f.hits.every((x) => x.surah === s.surah && x.ayah === s.ayah)) return;
+    const go = (s) => {
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
       stopFind().then(() => {
         out.textContent = t("findDone", sname(s.surah), num(s.ayah));
@@ -485,11 +477,31 @@ async function startFind() {
         const h = `#/p/${pageOf[idx]}`;
         if (location.hash === h) route(); else location.hash = h;
       });
+    };
+    f.go = go;
+    session.subscribe((e) => {
+      if (finder !== f || e.type !== "position") return;
+      const c = e.observed[0];
+      f.seen = (f.seen || 0) + 1;
+      out.textContent = `${t("findListen")}  [${e.state}${c ? ` ${c.word.surah}:${c.word.ayah}` : ""}]`;
+      if (e.state !== "locked" || !c) return;           // نتجاهل غير المثبّت بدون ما نصفّر العدّاد
+      const start = c.span?.start || c.word;
+      const prev = f.hits[f.hits.length - 1];
+      // ثبات: القراءات المثبّتة لازم تكون بنفس الآية أو الآية اللي بعدها
+      if (prev && Math.abs(wordPos(c.word) - wordPos(prev.word)) > 30000 + 1000) f.hits.length = 0;
+      f.hits.push({ word: c.word, start });
+      f.best = f.hits.reduce((m, x) => (wordPos(x.start) < wordPos(m) ? x.start : m), f.hits[0].start);
+      if (f.hits.length >= 3) go(f.best);
     });
     f.mic = await tilawa.listen(session, { prepared: f.prepared });
     if (finder !== f) return f.mic.stop();
     out.textContent = t("findListen");
-    f.timer = setTimeout(() => { if (finder === f) { stopFind(); out.textContent = t("findNone"); } }, 25000);
+    f.timer = setTimeout(() => {
+      if (finder !== f) return;
+      if (f.best) return f.go(f.best);   // ما ثبتت 3 مرات لكن عندنا أفضل تخمين
+      stopFind();
+      out.textContent = t("findNone");
+    }, 40000);
   } catch (err) {
     if (finder === f) await stopFind();
     out.textContent = err?.reason === "denied" ? t("micDenied") : t("err", err?.message || err);
