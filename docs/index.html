@@ -185,7 +185,7 @@ const T = {
   ar: {
     brand: "رَتِّل مع الآغا", h1: "سمّع من حفظك، والتطبيق بيمسك الغلطة",
     lead: "اقرأ بصوتك والمايك مفتوح. أول ما تغلط بتتلوّن الكلمة بالأحمر وبتسمع صفّارة تنبيه. وبتقدر تسمع أي سورة بصوت اثني عشر قارئ، من آية لآية.",
-    dlAndroid: "تحميل لأندرويد", dlWin: "تحميل لويندوز", mine: "لجهازك",
+    dlAndroid: "تحميل لأندرويد", dlWin: "تحميل لويندوز", updAndroid: "تحديث لأندرويد", updWin: "تحديث لويندوز", mine: "لجهازك",
     apple: "نسخة آيفون وماك مو متوفرة حالياً.",
     surah: "سورة الإخلاص", demoTag: "مثال", caption: "هيك بيظهر التسميع بالتطبيق.",
     listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -210,7 +210,7 @@ const T = {
   en: {
     brand: "Rattil with Al-Agha", h1: "Recite from memory. The app catches the slip.",
     lead: "Recite aloud with the mic open. The moment you slip, the word turns red and an alert sounds. You can also listen to any surah in twelve reciters' voices, from one ayah to another.",
-    dlAndroid: "Download for Android", dlWin: "Download for Windows", mine: "Your device",
+    dlAndroid: "Download for Android", dlWin: "Download for Windows", updAndroid: "Update for Android", updWin: "Update for Windows", mine: "Your device",
     apple: "There is no iPhone or Mac version yet.",
     surah: "Surah Al-Ikhlas", demoTag: "Example", caption: "This is how recitation looks in the app.",
     listening: (n) => `Listening… mistakes: ${n}`,
@@ -245,7 +245,17 @@ const platform = /Android/i.test(ua) ? "android" : /Windows/i.test(ua) ? "window
 
 function fmtSize(b) { return `${(b / 1048576).toLocaleString(lang === "ar" ? "ar-EG" : "en", { maximumFractionDigits: 1 })} ${t("mb")}`; }
 
+/* هل عند الزائر التطبيق؟ إما جاي من زر "حدّث" داخل التطبيق (?u=1) أو نزّل من هالموقع قبل */
+const have = new Set();
+const flag = (p) => { try { return localStorage.getItem("dl_" + p) === "1"; } catch { return false; } };
+if (/[?&]u=1\b/.test(location.search)) have.add(platform);
+for (const p of ["android", "windows"]) if (flag(p)) have.add(p);
+$("dlAndroid").addEventListener("click", () => { try { localStorage.setItem("dl_android", "1"); } catch {} });
+$("dlWin").addEventListener("click", () => { try { localStorage.setItem("dl_windows", "1"); } catch {} });
+
 function paintDownloads() {
+  $("dlAndroid").querySelector("b").textContent = t(have.has("android") ? "updAndroid" : "dlAndroid");
+  $("dlWin").querySelector("b").textContent = t(have.has("windows") ? "updWin" : "dlWin");
   const apk = rel?.assets?.find((a) => /\.apk$/i.test(a.name));
   const exe = rel?.assets?.find((a) => /\.exe$/i.test(a.name));
   $("metaApk").textContent = apk ? `${apk.name} · ${fmtSize(apk.size)}` : "APK";
