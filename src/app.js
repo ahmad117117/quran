@@ -53,6 +53,18 @@ const STR = {
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
     findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
+    gSetSub: "حسابك جاهز. عيّن كلمة سر لتقدر تدخل فيها كمان بدون جوجل", skipPw: "لاحقاً",
+    fontColor: "لون الخط", fontColorReset: "الافتراضي", allahRed: "اسم الجلالة بالأحمر", allahRedHint: "يلوّن «الله» وما التصق به مثل «والله» و«بالله» بلون أحمر غامق",
+    waqfNav: "رموز الوقف", waqfTitle: "رموز الوقف والعلامات", waqfIntro: "علامات صغيرة فوق كلمات المصحف تدلّك وين تقف وين تكمل:",
+    waqfNote: "بعض المصاحف تكتب هالعلامات بحروف مثل «ص»، لكن مصحف التطبيق (مصحف المدينة) يستعمل الرموز اللي فوق.",
+    wm: ["وقف لازم", "يجب الوقف هون حتى ما يتغيّر المعنى"],
+    wl: ["ممنوع الوقف", "لا تقف هون، كمّل القراءة (وإذا وقعت على رأس آية فالوقف جائز)"],
+    wj: ["وقف جائز", "الوقف والوصل متساويان"],
+    ws: ["الوصل أولى", "يجوز الوقف لكن الأفضل تكمّل"],
+    wq: ["الوقف أولى", "يجوز الوصل لكن الأفضل تقف"],
+    wt: ["معانقة", "ثلاث نقاط بمكانين قريبين: قف عند واحد منهما فقط، أو كمّل بدون وقوف، ولا تقف عندهما معاً"],
+    wk: ["سكتة", "وقفة قصيرة بدون تنفّس ثم تكمّل (أربعة مواضع بالقرآن)"],
+    wsj: ["سجدة التلاوة", "موضع سجدة تلاوة"],
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -104,6 +116,18 @@ const STR = {
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise",
     micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…",
     findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
+    gSetSub: "Your account is ready. Set a password so you can also sign in without Google", skipPw: "Later",
+    fontColor: "Text colour", fontColorReset: "Default", allahRed: "Name of Allah in red", allahRedHint: "Colours “Allah” and attached forms like “wallah” and “billah” dark red",
+    waqfNav: "Stop signs", waqfTitle: "Stop signs and marks", waqfIntro: "Small marks above the words of the Mushaf tell you where to stop and where to continue:",
+    waqfNote: "Some Mushafs write these with letters such as “ص”; the app’s Mushaf (Madinah) uses the symbols above.",
+    wm: ["Obligatory stop", "Stop here, otherwise the meaning changes"],
+    wl: ["Do not stop", "Keep reading (stopping at the end of an ayah is allowed)"],
+    wj: ["Permitted stop", "Stopping and continuing are equal"],
+    ws: ["Continue is better", "Stopping is allowed but continuing is preferred"],
+    wq: ["Stop is better", "Continuing is allowed but stopping is preferred"],
+    wt: ["Mutual (mu‘anaqah)", "Three dots at two nearby places: stop at one of them only, or at neither, never both"],
+    wk: ["Short pause", "A brief pause without taking a breath, then continue (four places in the Quran)"],
+    wsj: ["Prostration", "A place of prostration of recitation"],
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
@@ -148,6 +172,15 @@ const sname = (i) => (lang === "ar" ? data.surahs[i - 1] : EN[i - 1]);
 const titleOf = (v) => (v.type === "p" ? `${t("pageWord")} ${num(v.n)}` : `${t("surahWord")} ${sname(v.n)}`);
 const key = (r) => `${r.surah}:${r.ayah}:${r.word}`;
 const norm = (s) => s.replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
+const ALLAH = /^[وفءا]{0,2}[بت]?ا?لله$/;
+const isAllah = (w) => ALLAH.test(norm(w).replace(/[\u06D6-\u06ED]/g, ""));
+const allahOn = () => store.get("allah") === "1";
+const inkColor = () => store.get("ink") || "";
+const applyLook = () => {
+  const r = document.documentElement.style;
+  if (inkColor()) r.setProperty("--qink", inkColor()); else r.removeProperty("--qink");
+  document.documentElement.classList.toggle("allah-red", allahOn());
+};
 const autoMark = () => store.get("automark") !== "0";
 const getMark = () => { try { return JSON.parse(store.get("mark")); } catch { return null; } };   // { i: فهرس الآية, h: رابط العرض }
 const viewHash = () => (view ? `#/${view.type}/${view.n}` : "");
@@ -219,8 +252,8 @@ function route() {
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : "home";
-  for (const s of ["home", "downloads", "settings", "reader"]) $(s).hidden = s !== screen;
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : "home";
+  for (const s of ["home", "downloads", "settings", "waqf", "reader"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -228,12 +261,35 @@ function route() {
   $("menuBtn").hidden = reading;
   document.body.classList.remove("menu");
   document.querySelectorAll("#drawer [data-go]").forEach((b) =>
-    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : "")));
+    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : t("app");
+  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
+  else if (screen === "waqf") renderWaqf();
+}
+
+const WAQF = [["wm", "م", "\u06D8"], ["wl", "لا", "\u06D9"], ["wj", "ج", "\u06DA"], ["ws", "صلى", "\u06D6"], ["wq", "قلى", "\u06D7"], ["wt", "∴", "\u06DB"], ["wk", "س", "\u06DC"], ["wsj", "۩", ""]];
+function renderWaqf() {
+  const box = $("waqfList");
+  box.textContent = "";
+  for (const [k, letter] of WAQF) {
+    const row = document.createElement("div");
+    row.className = "waqf-row";
+    const sym = document.createElement("div");
+    sym.className = "waqf-sym";
+    sym.textContent = letter;
+    const txt = document.createElement("div");
+    const [name, desc] = t(k);
+    const b = document.createElement("b");
+    b.textContent = name;
+    const s = document.createElement("small");
+    s.textContent = desc;
+    txt.append(b, s);
+    row.append(sym, txt);
+    box.append(row);
+  }
 }
 
 /* ---------- القارئ ---------- */
@@ -260,7 +316,7 @@ function renderReader() {
     }
     v.words.forEach((w, j) => {
       const el = document.createElement("span");
-      el.className = "w";
+      el.className = isAllah(w) ? "w allah" : "w";
       el.textContent = w;
       el.dataset.k = `${v.s}:${v.a}:${j + 1}`;
       el.dataset.x = i;
@@ -906,6 +962,7 @@ function go(delta) {
 }
 $("mic").onclick = () => (run ? finish() : start());
 $("findBtn").onclick = startFind;
+$("waqfBtn").onclick = () => { location.hash = "#/waqf"; };
 $("play").onclick = togglePlay;
 $("back").onclick = () => { location.hash = ""; };
 $("prev").onclick = () => go(-1);
@@ -926,6 +983,12 @@ $("markBtn").onclick = () => {
   if (m && m.i === i) { clearMark(); setStatus(t("unmarked")); }
   else { setMark(i, viewHash()); setStatus(t("marked", num(ayahs[i].a))); }
 };
+$("allahRed").checked = allahOn();
+$("allahRed").onchange = (e) => { store.set("allah", e.target.checked ? "1" : "0"); applyLook(); };
+$("inkPick").value = inkColor() || "#1b1a16";
+$("inkPick").oninput = (e) => { store.set("ink", e.target.value); applyLook(); };
+$("inkReset").onclick = () => { store.set("ink", ""); applyLook(); };
+document.querySelectorAll("#inkSw button").forEach((b) => { b.style.background = b.dataset.c; b.onclick = () => { store.set("ink", b.dataset.c); $("inkPick").value = b.dataset.c; applyLook(); }; });
 $("autoMark").checked = autoMark();
 $("autoMark").onchange = (e) => store.set("automark", e.target.checked ? "1" : "0");
 $("q").oninput = (e) => { query = e.target.value; showList(); };
@@ -981,14 +1044,15 @@ function showStep(s, p = purpose) {
   const titles = { signup: "acctTitleNew", reset: "titleReset", login: "titleCode" };
   const subs = { signup: "subSignup", reset: "subReset", login: "subCode" };
   $("authTitle").textContent = t(s === "login" ? "acctTitleLogin" : s === "email" ? titles[p] : s === "code" ? "titleCodeEnter" : "titleSetPw");
-  const sub = s === "email" ? t(subs[p]) : s === "code" ? t("codeSent", pendingEmail) : s === "set" ? t("subSet") : "";
+  const sub = s === "email" ? t(subs[p]) : s === "code" ? t("codeSent", pendingEmail) : s === "set" ? t(p === "google" ? "gSetSub" : "subSet") : "";
   $("authSub").textContent = sub;
   $("authSub").hidden = !sub;
   $("sName").hidden = p === "reset";
+  $("skipPw").hidden = p !== "google";
   $("authAlt").hidden = !(s === "login" || (s === "email" && p === "signup"));
   $("toggleSign").hidden = s !== "login";
   $("toggleSign").textContent = t("createAcct");
-  $("authBack").hidden = s === "login";
+  $("authBack").hidden = s === "login" || p === "google";
   say("");
   renderResend();
   if (s === "login" && !$("lEmail").value) $("lEmail").value = store.get("lastEmail") || "";
@@ -1009,6 +1073,9 @@ function renderAcct() {
 }
 function renderAuth() { showStep(step, purpose); renderAcct(); }
 
+function afterGoogle() {    // أول مرة بجوجل بدون كلمة سر: اعرض تعيين كلمة سر (وفيه "لاحقاً")
+  if (!A.hasPassword()) { $("sName").value = A.displayName(); showStep("set", "google"); } else unlock();
+}
 function unlock() {
   const remember = $("authRemember").checked;
   store.set("sess", remember ? "1" : "");
@@ -1084,8 +1151,9 @@ $("fSet").onsubmit = (e) => {
 $("gBtn").onclick = () => guarded($("gBtn"), async () => {
   say(t("gWait"), true);
   await A.google();
-  unlock();
+  afterGoogle();
 });
+$("skipPw").onclick = () => unlock();
 $("authLang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("lang", lang); applyLang(); };
 $("logoutBtn").onclick = logout;
 $("logoutBtn2").onclick = logout;
@@ -1107,7 +1175,7 @@ $("pwGo").onclick = async () => {
 
 function initAuth(redirected) {
   if (!A.configured) { document.documentElement.classList.remove("locked"); renderAcct(); return; }
-  if (redirected) return unlock();
+  if (redirected) return afterGoogle();
   if (store.get("sess") === "1" && A.session()) {
     document.documentElement.classList.remove("locked");
     renderAcct();
@@ -1121,6 +1189,7 @@ function initAuth(redirected) {
 
 const redirected = await A.consumeRedirect();   // رجوع من جوجل على الويب العادي
 applyTheme();
+applyLook();
 setSize(+store.get("size") || 28);
 applyLang();
 initAuth(redirected);
@@ -1144,7 +1213,7 @@ async function checkUpdate() {
     const n = Number(String(rel.tag_name).replace(/\D/g, ""));
     if (!(n > Number(__BUILD__))) return;
     const [owner, repo] = __REPO__.split("/");
-    const site = `https://${owner}.github.io/${repo}/`;
+    const site = `https://${owner}.github.io/${repo}/?u=1`;
     $("update").hidden = false;
     $("updateBtn").onclick = () => openSite(site);
     $("updateX").onclick = () => { $("update").hidden = true; };
