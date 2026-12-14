@@ -76,7 +76,7 @@ jobs:
   publish:
     # بعد ما ينتهي البناء: قلّ لـ Render يسحب آخر إصدار وينشرو (Render هو اللي بيستضيف الصفحة والتحميل)
     needs: [apk, windows]
-    if: ${{ always() && needs.apk.result == 'success' }}
+    if: ${{ always() && needs.apk.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - env: { HOOK: "${{ secrets.RENDER_DEPLOY_HOOK }}" }
