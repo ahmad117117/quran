@@ -137,18 +137,38 @@ export async function consumeRedirect() {
   try { return await fromFragment(h); } catch { return null; }
 }
 
-let pending = null;
+// أندرويد: الرد من جوجل بيرجع عبر رابط com.tasmee.quran://auth. الاستقبال مسجّل مرة وحدة من أول تشغيل،
+// فحتى لو انقتل التطبيق وهو بالمتصفح وانفتح من جديد بالرابط، الدخول بيكتمل (onLateLogin)
+let waiter = null, lateCb = null;
+export const onLateLogin = (cb) => { lateCb = cb; };
+const fail = (code, msg = code) => {
+  if (!waiter) return;
+  const w = waiter; waiter = null;
+  w.reject(Object.assign(new Error(msg), { code }));
+};
+async function handleUrl(url) {
+  if (!String(url).startsWith(NATIVE_REDIRECT)) return;
+  try { await Browser.close(); } catch {}
+  let u = null, err = null;
+  try { u = await fromFragment(url); } catch (e) { err = e; }
+  if (waiter) { const w = waiter; waiter = null; err ? w.reject(err) : w.resolve(u); }
+  else if (u) lateCb?.();
+}
+if (isNative) {
+  App.addListener("appUrlOpen", ({ url }) => handleUrl(url));
+  App.getLaunchUrl().then((r) => r?.url && handleUrl(r.url)).catch(() => {});
+}
 async function googleNative() {
-  pending?.remove?.();
-  const done = new Promise((resolve, reject) => {
-    App.addListener("appUrlOpen", async ({ url }) => {
-      if (!String(url).startsWith(NATIVE_REDIRECT)) return;
-      try { await Browser.close(); } catch {}
-      try { resolve(await fromFragment(url)); } catch (e) { reject(e); }
-    }).then((h) => { pending = h; });
-  });
-  await Browser.open({ url: googleUrl(NATIVE_REDIRECT) });
-  try { return await done; } finally { pending?.remove?.(); pending = null; }
+  fail("cancel");                                   // أي محاولة قديمة معلّقة تنتهي
+  const done = new Promise((resolve, reject) => { waiter = { resolve, reject }; });
+  let grace = null;
+  // أغلق المتصفح بدون ما يكمل: نعطي ثانيتين للرابط يوصل، وإذا ما وصل ننهي المحاولة (ما يضل معلّق)
+  const fh = await Browser.addListener("browserFinished", () => { grace = setTimeout(() => fail("cancel"), 2500); });
+  const timer = setTimeout(() => fail("timeout"), 3 * 60 * 1000);
+  try {
+    await Browser.open({ url: googleUrl(NATIVE_REDIRECT) });
+    return await done;
+  } finally { clearTimeout(timer); clearTimeout(grace); fh.remove(); }
 }
 
 // ويندوز: جوجل بتمنع الدخول من نوافذ Electron الداخلية، فبنفتح المتصفح العادي
