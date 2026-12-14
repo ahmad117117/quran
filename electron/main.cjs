@@ -20,7 +20,10 @@ app.whenReady().then(() => {
   const mine = (url) => String(url).startsWith("app://quran");
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) =>
     done(mine(wc.getURL()) && (perm === "media" || perm === "screen-wake-lock")));
-  const win = new BrowserWindow({ width: 900, height: 900, autoHideMenuBar: true, icon: path.join(__dirname, "icon.png") });
+  const win = new BrowserWindow({
+    width: 900, height: 900, autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
+  });
   win.loadURL("app://quran/index.html");
 });
 

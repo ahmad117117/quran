@@ -1,8 +1,8 @@
 {
   "name": "quran-tasmee",
-  "productName": "رَتِّل مع الآغا",
+  "productName": "رتل مع الاغا",
   "version": "1.2.0",
-  "description": "رَتِّل مع الآغا | تلاوة وتدبر",
+  "description": "رتل مع الاغا | تلاوة وتدبر",
   "author": "me",
   "private": true,
   "main": "electron/main.cjs",
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "com.tasmee.quran",
-    "productName": "QuranTasmee",
+    "productName": "رتل مع الاغا",
     "files": [
       "electron/**",
       "www/**"
@@ -39,7 +39,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "shortcutName": "رَتِّل مع الآغا"
+      "shortcutName": "رتل مع الاغا"
     }
   }
 }

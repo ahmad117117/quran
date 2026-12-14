@@ -38,7 +38,7 @@ const RECITERS = [
 /* ---------- اللغة ---------- */
 const STR = {
   ar: {
-    app: "رَتِّل مع الآغا | تلاوة وتدبر", sub: "سمّع من حفظك وتلقَّ تصحيحاً فورياً",
+    app: "رتل مع الاغا", sub: "سمّع من حفظك وتلقَّ تصحيحاً فورياً",
     surahs: "السور", juz: "الأجزاء", pages: "الصفحات", search: "ابحث…",
     resume: (x) => `متابعة: ${x}`, navQuran: "المصحف", navDl: "التحميلات", navSet: "الإعدادات",
     surahWord: "سورة", juzWord: "الجزء", pageWord: "صفحة", ayahsWord: "آية", meccan: "مكية", medinan: "مدنية",
@@ -102,7 +102,7 @@ const STR = {
     errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",
   },
   en: {
-    app: "Rattil with Al-Agha | Recitation & Reflection", sub: "Recite from memory and get instant correction",
+    app: "رتل مع الاغا", sub: "Recite from memory and get instant correction",
     surahs: "Surahs", juz: "Juz", pages: "Pages", search: "Search…",
     resume: (x) => `Continue: ${x}`, navQuran: "Quran", navDl: "Downloads", navSet: "Settings",
     surahWord: "Surah", juzWord: "Juz", pageWord: "Page", ayahsWord: "ayahs", meccan: "Meccan", medinan: "Medinan",
@@ -1222,7 +1222,7 @@ A.onLateLogin?.(() => afterGoogle());
 
 
 /* ---------- التحديث ---------- */
-// بعد كل بناء على GitHub بينزل إصدار جديد (Release). التطبيق (موبايل ولابتوب) بيفحصه عند الفتح،
+// بعد كل بناء بيترفع الإصدار الجديد على موقعك (Render) مع android.json / windows.json. التطبيق (موبايل ولابتوب) بيفحصهم عند الفتح،
 // وإذا في أحدث بيطلع شريط "حدّث" وزره بيفتح صفحة التحميل بالمتصفح
 $("ver").textContent = __BUILD__ !== "0" ? `v${__VERSION__} (${__BUILD__})` : "";
 const isDesktop = /Electron/.test(navigator.userAgent);
@@ -1233,15 +1233,14 @@ async function openSite(url) {
   try { location.href = url; } catch { try { await Browser.open({ url }); } catch { window.open(url, "_blank"); } }
 }
 async function checkUpdate() {
-  if (!__REPO__ || __BUILD__ === "0") return;
+  if (!__DL_BASE__ || __BUILD__ === "0") return;
   try {
-    const r = await fetch(`https://api.github.com/repos/${__REPO__}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
+    // ملف صغير بينشره Render بجانب الـ apk/exe (مو GitHub: عشان يشتغل بسوريا بدون VPN)
+    const r = await fetch(`${__DL_BASE__}/${isDesktop ? "windows" : "android"}.json`, { cache: "no-store" });
     if (!r.ok) return;
-    const rel = await r.json();
-    const n = Number(String(rel.tag_name).replace(/\D/g, ""));
-    if (!(n > Number(__BUILD__))) return;
-    const [owner, repo] = __REPO__.split("/");
-    const site = `https://${owner}.github.io/${repo}/?u=1`;
+    const m = await r.json();
+    if (!(Number(m.build) > Number(__BUILD__))) return;
+    const site = __SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`;
     $("update").hidden = false;
     $("updateBtn").onclick = () => openSite(site);
     $("updateX").onclick = () => { $("update").hidden = true; };

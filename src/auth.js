@@ -139,7 +139,7 @@ export async function consumeRedirect() {
 
 // أندرويد: الرد من جوجل بيرجع عبر رابط com.tasmee.quran://auth. الاستقبال مسجّل مرة وحدة من أول تشغيل،
 // فحتى لو انقتل التطبيق وهو بالمتصفح وانفتح من جديد بالرابط، الدخول بيكتمل (onLateLogin)
-let waiter = null, lateCb = null;
+let waiter = null, lateCb = null, handling = false;
 export const onLateLogin = (cb) => { lateCb = cb; };
 const fail = (code, msg = code) => {
   if (!waiter) return;
@@ -148,42 +148,50 @@ const fail = (code, msg = code) => {
 };
 async function handleUrl(url) {
   if (!String(url).startsWith(NATIVE_REDIRECT)) return;
-  try { await Browser.close(); } catch {}
-  let u = null, err = null;
-  try { u = await fromFragment(url); } catch (e) { err = e; }
-  if (waiter) { const w = waiter; waiter = null; err ? w.reject(err) : w.resolve(u); }
-  else if (u) lateCb?.();
+  handling = true;                                  // وصل الرابط: لا تعتبر العملية ملغاة حتى لو النت بطيء
+  try {
+    try { await Browser.close(); } catch {}
+    let u = null, err = null;
+    try { u = await fromFragment(url); } catch (e) { err = e; }
+    if (waiter) { const w = waiter; waiter = null; err ? w.reject(err) : w.resolve(u); }
+    else if (u) lateCb?.();
+  } finally { handling = false; }
 }
 if (isNative) {
   App.addListener("appUrlOpen", ({ url }) => handleUrl(url));
   App.getLaunchUrl().then((r) => r?.url && handleUrl(r.url)).catch(() => {});
 }
+// بنفتح المتصفح الأساسي للجوال (كروم عادةً) مو التبويب الداخلي: كابسيتور بيفتح أي رابط خارجي
+// عبر Intent للمتصفح الافتراضي. وإذا فشل لأي سبب بنرجع للتبويب الداخلي.
+async function openSystemBrowser(url) {
+  try { location.href = url; return; } catch {}
+  await Browser.open({ url });
+}
 async function googleNative() {
   fail("cancel");                                   // أي محاولة قديمة معلّقة تنتهي
   const done = new Promise((resolve, reject) => { waiter = { resolve, reject }; });
-  let grace = null;
-  // أغلق المتصفح بدون ما يكمل: نعطي ثانيتين للرابط يوصل، وإذا ما وصل ننهي المحاولة (ما يضل معلّق)
-  const fh = await Browser.addListener("browserFinished", () => { grace = setTimeout(() => fail("cancel"), 2500); });
+  let grace = null, away = false;
+  // المتصفح بره التطبيق: إذا رجع المستخدم للتطبيق بدون ما يوصل رابط الدخول (سكّر المتصفح)
+  // نعطي ثواني للرابط يوصل، وإذا ما وصل ننهي المحاولة بدل ما يضل معلّق
+  const sh = await App.addListener("appStateChange", ({ isActive }) => {
+    if (!isActive) { away = true; clearTimeout(grace); return; }
+    if (away) { clearTimeout(grace); grace = setTimeout(() => { if (!handling) fail("cancel"); }, 4000); }
+  });
   const timer = setTimeout(() => fail("timeout"), 3 * 60 * 1000);
   try {
-    await Browser.open({ url: googleUrl(NATIVE_REDIRECT) });
+    await openSystemBrowser(googleUrl(NATIVE_REDIRECT));
     return await done;
-  } finally { clearTimeout(timer); clearTimeout(grace); fh.remove(); }
+  } finally { clearTimeout(timer); clearTimeout(grace); sh.remove(); }
 }
 
-// ويندوز: جوجل بتمنع الدخول من نوافذ Electron الداخلية، فبنفتح المتصفح العادي
-// وبنستقبل الرد عبر سيرفر محلي صغير شغّال بالتطبيق (electron/google-auth.cjs)
+// ويندوز: جوجل بتمنع الدخول من نوافذ Electron الداخلية، فبنفتح المتصفح العادي.
+// الفتح والانتظار بيصيروا بالـ main process (electron/google-auth.cjs) عبر IPC،
+// والرد من جوجل بيرجع لسيرفر محلي صغير على 127.0.0.1 — بدون أي fetch من الواجهة للسيرفر.
 async function googleDesktop() {
-  try { await fetch(DESKTOP + "/ping"); } catch { throw Object.assign(new Error("desktop-old"), { code: "desktop_old" }); }
-  window.open(googleUrl(DESKTOP + "/cb"));
-  const end = Date.now() + 3 * 60 * 1000;
-  while (Date.now() < end) {
-    await new Promise((r) => setTimeout(r, 1500));
-    let txt = "";
-    try { txt = await (await fetch(DESKTOP + "/result")).text(); } catch {}
-    if (txt) return fromFragment("#" + txt);
-  }
-  throw Object.assign(new Error("timeout"), { code: "timeout" });
+  if (!window.desktop?.googleLogin) throw Object.assign(new Error("desktop-old"), { code: "desktop_old" });
+  const txt = await window.desktop.googleLogin(googleUrl(DESKTOP + "/cb"));
+  if (!txt) throw Object.assign(new Error("timeout"), { code: "timeout" });
+  return fromFragment("#" + txt);
 }
 
 export async function google() {
