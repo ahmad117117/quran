@@ -35,7 +35,7 @@
     ],
     "asar": true,
     "win": {
-      "artifactName": "QuranTasmee-Setup.exe",
+      "artifactName": "Rattil-Al-Agha.exe",
       "icon": "build/icon.ico"
     },
     "nsis": {
