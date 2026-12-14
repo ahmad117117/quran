@@ -1214,7 +1214,9 @@ $("ver").textContent = __BUILD__ !== "0" ? `v${__VERSION__} (${__BUILD__})` : ""
 const isDesktop = /Electron/.test(navigator.userAgent);
 async function openSite(url) {
   if (isDesktop) { window.open(url); return; }
-  try { await Browser.open({ url }); } catch { window.open(url, "_blank"); }
+  // على أندرويد: رابط خارجي بيفتحه كابسيتور بمتصفح الجوال الحقيقي (كروم) بدل نافذة داخل التطبيق،
+  // لأن النافذة الداخلية بتمنع تنزيل ملفات APK عند بعض الجوالات
+  try { location.href = url; } catch { try { await Browser.open({ url }); } catch { window.open(url, "_blank"); } }
 }
 async function checkUpdate() {
   if (!__REPO__ || __BUILD__ === "0") return;
