@@ -19,25 +19,33 @@ const ls = {
   del: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
 
-async function call(path, { method = "POST", body, token } = {}) {
-  const r = await fetch(BASE + path, {
-    method,
-    headers: {
-      apikey: SUPABASE_KEY,
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  let j = null;
-  try { j = await r.json(); } catch {}
-  if (!r.ok) {
-    const e = new Error(j?.msg || j?.error_description || j?.message || `HTTP ${r.status}`);
-    e.status = r.status;
-    e.code = j?.error_code || j?.code || "";
+async function call(path, { method = "POST", body, token, timeoutMs = 15000 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const r = await fetch(BASE + path, {
+      method,
+      headers: {
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    let j = null;
+    try { j = await r.json(); } catch {}
+    if (!r.ok) {
+      const e = new Error(j?.msg || j?.error_description || j?.message || `HTTP ${r.status}`);
+      e.status = r.status;
+      e.code = j?.error_code || j?.code || "";
+      throw e;
+    }
+    return j;
+  } catch (e) {
+    if (controller.signal.aborted) throw new TypeError("network timeout");
     throw e;
-  }
-  return j;
+  } finally { clearTimeout(timer); }
 }
 
 /* ---------- الجلسة ---------- */
@@ -79,9 +87,12 @@ export async function token() {
 }
 
 /* ---------- كود التحقق ---------- */
-export const sendCode = (email) => call("/otp", { body: { email, create_user: true } });
-export async function verifyCode(email, code) {
-  const r = await call("/verify", { body: { type: "email", email, token: code } });
+export const sendCode = (email, purpose = "login") =>
+  purpose === "reset"
+    ? call("/recover", { body: { email } })
+    : call("/otp", { body: { email, create_user: purpose === "signup" } });
+export async function verifyCode(email, code, purpose = "login") {
+  const r = await call("/verify", { body: { type: purpose === "reset" ? "recovery" : "email", email, token: code } });
   save(r);
   return r.user;
 }
@@ -146,8 +157,15 @@ const fail = (code, msg = code) => {
   const w = waiter; waiter = null;
   w.reject(Object.assign(new Error(msg), { code }));
 };
+function isNativeCallback(url) {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === "com.tasmee.quran:" && u.hostname === "auth" &&
+      (u.pathname === "" || u.pathname === "/") && !u.username && !u.password;
+  } catch { return false; }
+}
 async function handleUrl(url) {
-  if (!String(url).startsWith(NATIVE_REDIRECT)) return;
+  if (!isNativeCallback(url)) return;
   handling = true;                                  // وصل الرابط: لا تعتبر العملية ملغاة حتى لو النت بطيء
   try {
     try { await Browser.close(); } catch {}

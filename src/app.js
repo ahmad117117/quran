@@ -1,5 +1,4 @@
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
-import * as ort from "onnxruntime-web/all"; 
 import { Browser } from "@capacitor/browser";
 import * as A from "./auth.js";
 
@@ -116,7 +115,8 @@ const STR = {
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     sensTitle: "Mistake detection speed", sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise",
-    micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…",
+    micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…", findTimeout: "Search setup took too long. The attempt was stopped; please try again.",
+    wrongReading: "Notice: the recitation moved away from the selected passage. The highlight is held to avoid jumping to a similar ayah.",
     findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
     gSetSub: "Your account is ready. Set a password so you can also sign in without Google", skipPw: "Later",
     fontColor: "Text colour", fontColorReset: "Default", allahRed: "Name of Allah in red", allahRedHint: "Colours “Allah” and attached forms like “wallah” and “billah” dark red",
@@ -413,32 +413,54 @@ function viewRange() {
 
 /* ---------- الصفّارة ---------- */
 let audio;
-function alarm() {
-  audio ??= new AudioContext();
-  audio.resume();
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = "square";
-  osc.frequency.value = 880;
-  gain.gain.value = 0.25;
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(audio.currentTime + 0.25);
-  navigator.vibrate?.(300);
+function tone(freq, duration, offset = 0, volume = 0.2) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audio ??= new Ctx();
+    if (audio.state === "suspended") audio.resume().catch(() => {});
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    const startAt = audio.currentTime + offset;
+    osc.type = "square";
+    osc.frequency.setValueAtTime(freq, startAt);
+    gain.gain.setValueAtTime(volume, startAt);
+    gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(startAt);
+    osc.stop(startAt + duration + 0.02);
+    osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch {} };
+  } catch { /* فشل الصوت لا يجوز أن يوقف التسميع */ }
+}
+function alarm(kind = "normal") {
+  if (kind === "wrong") {
+    // صفارتان منخفضتان مختلفتان عن صفارة الخطأ العادي: تنبيه استمرار القراءة خارج الموضع.
+    tone(520, 0.16, 0, 0.2);
+    tone(360, 0.2, 0.23, 0.2);
+    try { navigator.vibrate?.([130, 70, 130]); } catch {}
+  } else {
+    tone(880, 0.22, 0, 0.2);
+    try { navigator.vibrate?.(250); } catch {}
+  }
   document.body.classList.remove("flash");
   void document.body.offsetWidth;
   document.body.classList.add("flash");
+  setTimeout(() => document.body.classList.remove("flash"), 650);
 }
 
 /* ---------- التسميع ---------- */
 let engine = null;
+let ortModulePromise = null;
+const getOrt = () => ortModulePromise ??= import("onnxruntime-web/all");
 let run = null;   // جلسة التسميع الحالية
 let busy = false;
 
 function loadEngine() {
-  // نفضّل Worker حتى لا يحتكر الاستدلال واجهة أندرويد، مع مسار بديل إذا تعذّر تشغيله.
+  if (engine) return engine;
+  // تحميل ONNX عند أول حاجة للمحرك فقط، بدل تحميله مع أول شاشة للتطبيق.
   const useProxy = store.get("noproxy") !== "1";
-  const setRuntimeMode = (proxy) => {
+  const make = async (proxy) => {
+    const ort = await getOrt();
     try { ort.env.wasm.proxy = proxy; } catch {}
     // WebAssembly متعدد الخيوط يحتاج بيئة معزولة و SharedArrayBuffer.
     // في WebView غير المعزول نستخدم خيطاً واحداً لتقليل مشاكل الذاكرة والتجمّد.
@@ -446,11 +468,8 @@ function loadEngine() {
       const hw = Math.max(1, Number(navigator.hardwareConcurrency) || 2);
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(2, hw) : 1;
     } catch {}
-  };
-  const make = (proxy) => {
-    setRuntimeMode(proxy);
     return createTilawa({
-      assetBase: new URL("v3/", location.href).href,   // كل الملفات من داخل التطبيق
+      assetBase: new URL("v3/", location.href).href,
       wasmPaths: new URL("v3/runtime/ort/", location.href).href,
       tier: __TIER__,
       ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
@@ -458,17 +477,17 @@ function loadEngine() {
       storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
     });
   };
-  engine ??= make(useProxy).catch(async (firstError) => {
-    // لا نعيد تحميل التطبيق تلقائياً؛ نجرب مرة واحدة دون Worker ثم نعرض الخطأ الحقيقي.
+  const attempt = make(useProxy).catch(async (firstError) => {
     if (useProxy) {
       store.set("noproxy", "1");
       try { return await make(false); }
-      catch (fallbackError) { engine = null; throw fallbackError; }
+      catch (fallbackError) { if (engine === attempt) engine = null; throw fallbackError; }
     }
-    engine = null;
+    if (engine === attempt) engine = null;
     throw firstError;
   });
-  return engine;
+  engine = attempt;
+  return attempt;
 }
 
 // تجهيز المحرك مسبقاً على أندرويد بعد ظهور الواجهة، كي لا ينتظر المستخدم أول ضغطة على المايك.
@@ -496,23 +515,45 @@ async function stopFind() {
   $("findBtn").classList.remove("on");
   try { await f.mic?.stop(); } catch {}
   try { f.session?.dispose(); } catch {}
-  f.prepared?.release?.();
+  try { f.prepared?.release?.(); } catch {}
+}
+function followsForFind(previous, next) {
+  if (!previous) return true;
+  if (previous.surah !== next.surah) return false;
+  if (previous.ayah === next.ayah) {
+    const d = next.word - previous.word;
+    return d >= 1 && d <= 9; // لا نعتبر تكرار نفس الكلمة أربع مرات دليلاً على موضع صحيح
+  }
+  if (next.ayah === previous.ayah + 1) {
+    const prevAyah = ayahs[firstOfSurah[previous.surah] + previous.ayah - 1];
+    return !!prevAyah && previous.word >= Math.max(1, prevAyah.words.length - 2) && next.word <= 3;
+  }
+  return false;
 }
 async function startFind() {
   if (finder) return stopFind();
   if (run || busy) return setStatus(t("stopMicFirst"));
   stopPlay();
-  const f = (finder = { prepared: prepareMicrophone(), mic: null, session: null, timer: null, hits: [] });
+  const f = (finder = { prepared: null, mic: null, session: null, timer: null, hits: [] });
   $("findBtn").classList.add("on");
   const out = $("findMsg");
   out.hidden = false;
   out.textContent = t("findPrep");
+  // المهلة تبدأ من لحظة الضغط وتشمل تحميل المحرك وفتح المايك، لا بعدهما فقط.
+  f.timer = setTimeout(() => {
+    if (finder !== f) return;
+    void stopFind();
+    out.textContent = t("findTimeout");
+  }, 60000);
   try {
+    f.prepared = prepareMicrophone(); // استدعاء مباشر من ضغطة المستخدم لطلب الإذن بشكل صحيح
     const tilawa = await loadEngine();
     if (finder !== f) return;
-    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1200 }, minConfidence: 0.5 }));
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.62 }));
     const go = (s) => {
+      if (finder !== f) return;
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
+      clearTimeout(f.timer);
       stopFind().then(() => {
         out.textContent = t("findDone", sname(s.surah), num(s.ayah));
         jump = idx;
@@ -523,27 +564,26 @@ async function startFind() {
     f.go = go;
     session.subscribe((e) => {
       if (finder !== f || e.type !== "position") return;
-      const c = e.observed[0];
-      f.seen = (f.seen || 0) + 1;
+      const c = e.observed?.[0];
       out.textContent = `${t("findListen")}  [${e.state}${c ? ` ${c.word.surah}:${c.word.ayah}` : ""}]`;
-      if (e.state !== "locked" || !c) return;           // نتجاهل غير المثبّت بدون ما نصفّر العدّاد
-      const start = c.span?.start || c.word;
-      const prev = f.hits[f.hits.length - 1];
-      // ثبات: القراءات المثبّتة لازم تكون بنفس الآية أو الآية اللي بعدها
-      if (prev && Math.abs(wordPos(c.word) - wordPos(prev.word)) > 30000 + 1000) f.hits.length = 0;
-      f.hits.push({ word: c.word, start });
-      f.best = f.hits.reduce((m, x) => (wordPos(x.start) < wordPos(m) ? x.start : m), f.hits[0].start);
-      if (f.hits.length >= 3) go(f.best);
+      if (e.state !== "locked" || !c?.word) return;
+      if (Number.isFinite(c.confidence) && c.confidence < 0.62) return;
+      const prev = f.hits.at(-1)?.word;
+      if (!followsForFind(prev, c.word)) f.hits = [];
+      f.hits.push({ word: c.word, start: c.span?.start || c.word });
+      if (f.hits.length > 5) f.hits.shift();
+      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب أربعة مواضع متتابعة متماسكة.
+      if (f.hits.length >= 4) {
+        const last = f.hits.slice(-4);
+        if (last.every((x, i) => i === 0 || followsForFind(last[i - 1].word, x.word))) {
+          const first = last[0].start;
+          go(first);
+        }
+      }
     });
     f.mic = await tilawa.listen(session, { prepared: f.prepared });
-    if (finder !== f) return f.mic.stop();
+    if (finder !== f) { try { await f.mic.stop(); } catch {} return; }
     out.textContent = t("findListen");
-    f.timer = setTimeout(() => {
-      if (finder !== f) return;
-      if (f.best) return f.go(f.best);   // ما ثبتت 3 مرات لكن عندنا أفضل تخمين
-      stopFind();
-      out.textContent = t("findNone");
-    }, 40000);
   } catch (err) {
     if (finder === f) await stopFind();
     out.textContent = err?.reason === "denied" ? t("micDenied") : t("err", err?.message || err);
@@ -557,21 +597,25 @@ async function start() {
   busy = true;
   lockRange();
   segments = rangeSegments();
-  const prepared = prepareMicrophone();   // لازم تكون مباشرة داخل ضغطة الزر
-  audio ??= new AudioContext();
   const hash = location.hash;
+  let prepared = null;
+  let micOwnsPrepared = false;
   try {
+    // هذان السطران داخل try: فشل المايك أو AudioContext لن يترك busy عالقاً.
+    prepared = prepareMicrophone(); // يبقى ضمن ضغطة المستخدم لتفادي رفض إذن المايك
+    try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch {}
     setStatus(t("preparing"));
     const tilawa = await loadEngine();
-    if (location.hash !== hash) return prepared.release();
+    if (location.hash !== hash) return;
     const index = 0;
     const fromAyah = segments[0].fromAyah;
     $("text").querySelectorAll(".cur,.bad,.warn,.shown,.start").forEach((e) => e.classList.remove("cur", "bad", "warn", "shown", "start"));
     await listen(tilawa, index, fromAyah, new Map(), prepared);
+    micOwnsPrepared = run !== null;
   } catch (e) {
-    prepared.release();
     setStatus(e?.reason === "denied" ? t("micDenied") : t("err", e?.message || e));
   } finally {
+    if (!micOwnsPrepared) { try { prepared?.release?.(); } catch {} }
     busy = false;
     lockRange();
   }
@@ -584,6 +628,38 @@ const policyFor = () => ({ confirm: { after: "delay", ms: SENS[sens()].ms }, min
 // ترتيب الكلمة داخل المصحف (للمقارنة بين المواقع)
 const wordPos = (w) => (firstOfSurah[w.surah] + w.ayah - 1) * 1000 + w.word;
 const inSeg = (w, seg, fromAyah) => w && w.surah === seg.surah && w.ayah >= fromAyah && w.ayah <= seg.toAyah;
+function followsReading(previous, next, maxWords = 10) {
+  if (!previous) return true;
+  if (!next || previous.surah !== next.surah) return false;
+  if (previous.ayah === next.ayah) {
+    const d = next.word - previous.word;
+    return d >= -1 && d <= maxWords;
+  }
+  if (next.ayah === previous.ayah + 1) {
+    const prevAyah = ayahs[firstOfSurah[previous.surah] + previous.ayah - 1];
+    return !!prevAyah && previous.word >= Math.max(1, prevAyah.words.length - 2) && next.word <= 3;
+  }
+  return false;
+}
+function noteWrongPosition(me, word) {
+  const now = performance.now();
+  const d = me.drift;
+  const continues = d && d.surah === word.surah && d.ayah === word.ayah &&
+    word.word >= d.word - 1 && word.word <= d.word + 10;
+  if (continues) {
+    d.word = word.word;
+    d.count++;
+  } else {
+    me.drift = { surah: word.surah, ayah: word.ayah, word: word.word, count: 1, startedAt: now, lastAlarmAt: 0 };
+  }
+  const drift = me.drift;
+  // لا نصدر صفارة القفز من تخمين واحد؛ يلزم استمرار متماسك لعدة كلمات.
+  if (drift.count >= 3 && now - drift.startedAt >= 500 && now - drift.lastAlarmAt >= 3500) {
+    alarm("wrong");
+    drift.lastAlarmAt = now;
+    setStatus(t("wrongReading"));
+  }
+}
 
 async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const seg = segments[index];
@@ -592,30 +668,31 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     policyFor(),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, lastConfirmedAt: 0 };
 
   session.subscribe((e) => {
     if (e.type === "position") {
-      const w = e.observed[0]?.word;
-      if (!w || e.state !== "locked") return;
-      if (!inSeg(w, seg, fromAyah)) return;          // خارج الآيات المختارة: تجاهل
-      // الكلمات المكررة: ما نقفز بعيد إلا إذا تكرر نفس الموقع 3 مرات ورا بعض
-      if (me.reached) {
-        const d = wordPos(w) - wordPos(me.reached);
-        const near = d >= -2 && d <= 12 + (w.ayah !== me.reached.ayah ? 1000 : 0) && Math.abs(w.ayah - me.reached.ayah) <= 1;
-        if (!near) {
-          const same = me.cand && wordPos(me.cand.w) === wordPos(w);
-          me.cand = { w, n: same ? me.cand.n + 1 : 1 };
-          if (me.cand.n < 3) return;
-        }
-        me.cand = null;
+      const c = e.observed?.[0];
+      const w = c?.word;
+      if (!w || e.state !== "locked") return; // لا نتبع التخمينات الملتبسة أو غير المثبّتة
+      if (!inSeg(w, seg, fromAyah)) { noteWrongPosition(me, w); return; }
+      // في جلسة الحفظ يعطينا المحرك الموضع المتوقع؛ إذا اختلف أعلى تخمين عنه ننتظر ولا نقفز.
+      if (e.expected && Math.abs(wordPos(w) - wordPos(e.expected)) > 2) {
+        noteWrongPosition(me, w);
+        return;
       }
+      // قفل الانتقال: لا نقبل آية أخرى متشابهة إلا بعد بلوغ أواخر الآية الحالية
+      // ثم بداية الآية التالية. القفز لآية بعيدة لا يغير التحديد أبداً.
+      if (!followsReading(me.reached, w, 10)) {
+        noteWrongPosition(me, w);
+        return;
+      }
+      me.drift = null;
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
       $("text").querySelector(".cur")?.classList.remove("cur");
       el.classList.add("cur");
-      // أظهر كل الكلمات حتى الكلمة الحالية (نكمل من آخر نقطة بدل ما نعيد المرور على كل الصفحة)
       me.words ??= [...$("text").querySelectorAll(".w")].filter((x) => {
         const [s, a] = x.dataset.k.split(":").map(Number);
         return s === seg.surah && a >= fromAyah;
@@ -625,17 +702,14 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         for (let i = me.shownTo ?? 0; i <= at; i++) me.words[i].classList.add("shown");
         me.shownTo = Math.max(me.shownTo ?? 0, at);
       }
-      // مرر فقط إذا الكلمة قربت من حافة الشاشة (مو عند كل كلمة)
       const r = el.getBoundingClientRect();
       if (r.top < innerHeight * 0.25 || r.bottom > innerHeight * 0.7) el.scrollIntoView({ block: "center", behavior: "smooth" });
-      // وصل لآخر كلمة بالمقطع
       if (w.ayah === seg.toAyah && w.word === lastAyah.words.length && !me.timer)
         me.timer = setTimeout(() => finish(me, true), 2500);
     } else if (e.type === "checker") {
       if (!inSeg(e.location, seg, fromAyah)) return;
       const el = wordEl(e.location);
       if (e.state === "suspected") {
-        // زمّر فوراً عند الشك (بدون ما تستنى التأكيد، لأن التأكيد بيجي بعد وقف الكلام). بالوضع "دقيق" بنستنى التأكيد
         const need = sens() === "fast" ? 0 : sens() === "mid" ? 0.6 : Infinity;
         if (!mistakes.has(e.id) && (e.confidence ?? 1) >= need) {
           alarm();
@@ -643,7 +717,12 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
           el?.classList.add("warn");
         }
       } else if (e.state === "confirmed") {
-        if (!mistakes.has(e.id)) alarm();
+        if (!mistakes.has(e.id)) {
+          const now = performance.now();
+          const repeated = me.lastConfirmedAt && now - me.lastConfirmedAt <= 5000;
+          alarm(e.errorClass === "skipped_passage" || repeated ? "wrong" : "normal");
+          me.lastConfirmedAt = now;
+        }
         mistakes.set(e.id, el);
         el?.classList.add("bad");
         el?.classList.remove("warn");
@@ -672,18 +751,21 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
 
 async function finish(me = run, completed = false) {
   if (!me || run !== me) return;
+  // حرّر حالة الجلسة أولاً حتى لا تمنع جلسة متأخرة بدء جلسة جديدة.
   run = null;
   clearTimeout(me.timer);
   $("mic").classList.remove("on");
-  me.lock?.release().catch(() => {});
-  await me.mic?.stop();
-  me.session.dispose();
+  try { await me.lock?.release?.(); } catch {}
+  try { await me.mic?.stop?.(); } catch {}
+  try { me.session?.dispose?.(); } catch {}
   if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
   if (completed && me.index + 1 < segments.length) {
-    // الصفحة فيها أكثر من سورة: كمّل للسورة التالية
+    // الصفحة فيها أكثر من سورة: كمّل للسورة التالية.
     const next = me.index + 1;
-    return listen(await loadEngine(), next, segments[next].fromAyah, me.mistakes)
-      .catch((e) => setStatus(t("err", e.message)));
+    try {
+      await listen(await loadEngine(), next, segments[next].fromAyah, me.mistakes);
+      return;
+    } catch (e) { setStatus(t("err", e?.message || e)); }
   }
   lockRange();
   setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
@@ -796,21 +878,51 @@ async function playOne(i, me) {
   me.last = i;
   markPlaying(ayahs[i]);
   const rec = currentReciter();
-  const blob = await dbGet(`${rec}:${i + 1}`);
+  let blob = null;
+  try { blob = await dbGet(`${rec}:${i + 1}`); } catch {}
+  if (playing !== me) return false;
   const local = blob ? URL.createObjectURL(blob) : null;
   return new Promise((resolve) => {
-    me.abort = () => resolve(false);
+    let settled = false;
     let tried = 0;
-    const next = () => (tried < BITRATES.length ? urlOf(rec, i + 1, BITRATES[tried++]) : null);
-    pa.onended = () => { if (local) URL.revokeObjectURL(local); resolve(true); };
-    pa.onerror = () => {
-      const u = local ? null : next();
-      if (u) { pa.src = u; pa.play().catch(() => {}); return; }
-      setStatus(t("audioFail"));
-      resolve(false);
+    let sourceId = 0;
+    const cleanup = () => {
+      pa.onended = pa.onerror = null;
+      if (local) { try { URL.revokeObjectURL(local); } catch {} }
+      if (me.abort === abort) me.abort = null;
     };
-    pa.src = local || next();
-    pa.play().catch(() => {});
+    const finishOne = (ok) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(ok);
+    };
+    const abort = () => finishOne(false);
+    me.abort = abort;
+    const next = () => (tried < BITRATES.length ? urlOf(rec, i + 1, BITRATES[tried++]) : null);
+    const failSource = (id, src) => {
+      if (settled || id !== sourceId) return;
+      const fallback = next();
+      if (fallback) tryPlay(fallback);
+      else { setStatus(t("audioFail")); finishOne(false); }
+    };
+    const tryPlay = (src) => {
+      if (!src || settled) {
+        setStatus(t("audioFail"));
+        finishOne(false);
+        return;
+      }
+      const id = ++sourceId;
+      pa.onended = () => { if (id === sourceId) finishOne(true); };
+      pa.onerror = () => failSource(id, pa.currentSrc || pa.src);
+      pa.src = src;
+      const attempt = pa.play();
+      if (attempt?.then) attempt.catch(() => {
+        // play() يمكن أن يرفض حتى بدون حدث error؛ لا نترك الوعد والواجهة معلّقين.
+        failSource(id, src);
+      });
+    };
+    tryPlay(local || next());
   });
 }
 async function togglePlay() {
@@ -829,9 +941,22 @@ async function togglePlay() {
 let job = null;        // { rec, surah, stop, done, total }
 let allCtl = null;     // تنزيل كل السور
 
-async function fetchAyah(rec, n) {
+async function fetchAyah(rec, n, signal) {
   for (const br of BITRATES) {
-    try { const r = await fetch(urlOf(rec, n, br)); if (r.ok) return await r.blob(); } catch {}
+    if (signal?.aborted) return null;
+    const ctl = new AbortController();
+    const abortFromJob = () => ctl.abort();
+    signal?.addEventListener("abort", abortFromJob, { once: true });
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(urlOf(rec, n, br), { signal: ctl.signal });
+      if (r.ok) return await r.blob();
+    } catch {
+      if (signal?.aborted) return null;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abortFromJob);
+    }
   }
   return null;
 }
@@ -849,7 +974,7 @@ function surahStat(rec, s) {
 async function startJob({ rec, surah = null, from, to }) {
   if (job) return "busy";
   // احجز المهمة فوراً قبل أي await حتى لا ينشئ الضغط السريع مهمتي تنزيل متوازيتين.
-  const me = (job = { rec, surah, stop: false, done: 0, total: 0 });
+  const me = (job = { rec, surah, stop: false, done: 0, total: 0, controller: new AbortController() });
   refreshDlBtn();
   if (surah) updateRow(surah);
   let sizes;
@@ -869,8 +994,8 @@ async function startJob({ rec, surah = null, from, to }) {
       const j = next++;
       if (j >= todo.length) return;
       const i = todo[j];
-      const blob = await fetchAyah(rec, i + 1);
-      if (!blob) { failed = true; return; }
+      const blob = await fetchAyah(rec, i + 1, me.controller.signal);
+      if (!blob) { if (!me.stop) failed = true; return; }
       try { await dbPut(`${rec}:${i + 1}`, blob); } catch (e) { failed = true; error = e; return; }
       sizes.set(i + 1, blob.size);
       me.done++;
@@ -900,7 +1025,7 @@ async function refreshDlBtn() {
 }
 
 $("dl").onclick = async () => {
-  if (job) { job.stop = true; return; }
+  if (job) { job.stop = true; job.controller?.abort(); return; }
   const [from, to] = viewRange();
   const r = await startJob({ rec: currentReciter(), from, to });
   if (r === "ok") setStatus(t("dlDone"));
@@ -1189,7 +1314,7 @@ $("fEmail").onsubmit = (e) => {
   guarded($("fEmail").querySelector("button[type=submit]"), async () => {
     const email = cleanEmail($("eEmail").value);
     if (!validEmail(email)) return say(t("errEmail"));
-    await A.sendCode(email);
+    await A.sendCode(email, purpose);
     pendingEmail = email;
     showStep("code");
     cooldown(60);
@@ -1197,7 +1322,7 @@ $("fEmail").onsubmit = (e) => {
   });
 };
 $("resend").onclick = () => guarded($("resend"), async () => {
-  await A.sendCode(pendingEmail);
+  await A.sendCode(pendingEmail, purpose);
   cooldown(60);
   say(t("codeResent"), true);
 });
@@ -1206,7 +1331,7 @@ $("fCode").onsubmit = (e) => {
   guarded($("fCode").querySelector("button[type=submit]"), async () => {
     const code = $("cCode").value.replace(/\D/g, "");
     if (!/^\d{6,10}$/.test(code)) return say(t("errCode"));
-    await A.verifyCode(pendingEmail, code);
+    await A.verifyCode(pendingEmail, code, purpose);
     if (purpose === "login") return unlock();
     $("sName").value = purpose === "signup" ? A.displayName() : "";
     showStep("set");

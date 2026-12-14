@@ -1,7 +1,7 @@
 {
   "name": "quran-tasmee",
   "productName": "رتل مع الاغا",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "رتل مع الاغا | تلاوة وتدبر",
   "author": "me",
   "private": true,
@@ -13,11 +13,11 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@capacitor/android": "^7.4.0",
+    "@capacitor/android": "7.6.11",
     "@capacitor/app": "^7.1.0",
     "@capacitor/browser": "^7.0.0",
-    "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "@fontsource/amiri-quran": "^5.3.1",
     "@tilawa/core": "2.4.0",
     "electron": "^45.7.0",
