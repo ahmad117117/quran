@@ -26,6 +26,7 @@
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2zM12 6.5v14"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h3M11 6h9M4 12h10M18 12h2M4 18h2M10 18h10"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3M8.5 21.5h7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
@@ -102,6 +103,18 @@
     <small data-i="sensHint"></small>
   </section>
   <section class="card">
+    <label class="lbl" data-i="fontColor"></label>
+    <div id="inkSw" class="ink-sw">
+      <button type="button" data-c="#1b1a16" aria-label="black"></button><button type="button" data-c="#14532d" aria-label="green"></button><button type="button" data-c="#4a2c12" aria-label="brown"></button><button type="button" data-c="#12358a" aria-label="blue"></button><button type="button" data-c="#efe9d6" aria-label="cream"></button>
+      <input id="inkPick" type="color" aria-label="custom colour">
+      <button id="inkReset" type="button" class="ink-reset" data-i="fontColorReset"></button>
+    </div>
+    <div class="switch-row">
+      <div><b data-i="allahRed"></b><small data-i="allahRedHint"></small></div>
+      <label class="switch"><input id="allahRed" type="checkbox"><span></span></label>
+    </div>
+  </section>
+  <section class="card">
     <div class="switch-row">
       <div><b data-i="autoMark"></b><small data-i="autoMarkHint"></small></div>
       <label class="switch"><input id="autoMark" type="checkbox"><span></span></label>
@@ -132,10 +145,18 @@
 </main>
 
 <!-- القراءة -->
+<main id="waqf" class="screen" hidden>
+  <section class="card">
+    <p data-i="waqfIntro" class="waqf-intro"></p>
+    <div id="waqfList"></div>
+    <small data-i="waqfNote"></small>
+  </section>
+</main>
+
 <main id="reader" class="screen" hidden>
   <div id="tools">
     <button id="prev" class="pill"><svg><use href="#i-back"/></svg><span data-i="prev"></span></button>
-    <div class="sizer"><button id="smaller">A−</button><button id="bigger">A+</button></div>
+    <div class="sizer"><button id="smaller">A−</button><button id="bigger">A+</button><button id="waqfBtn" aria-label="waqf">؟</button></div>
     <button id="next" class="pill"><span data-i="next"></span><svg><use href="#i-fwd"/></svg></button>
   </div>
   <div id="rangeRow">
@@ -155,6 +176,7 @@
   <nav class="d-items">
     <button data-go="" class="on"><svg><use href="#i-book"/></svg><span data-i="navQuran"></span></button>
     <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
+    <button data-go="#/waqf"><svg><use href="#i-info"/></svg><span data-i="waqfNav"></span></button>
     <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>
   </nav>
   <button id="logoutBtn" class="d-logout"><svg><use href="#i-logout"/></svg><span data-i="acctLogout"></span></button>
@@ -194,6 +216,7 @@
       <input id="sPass" class="field" type="password" autocomplete="new-password" data-ph="acctPass" dir="auto">
       <input id="sPass2" class="field" type="password" autocomplete="new-password" data-ph="acctPass2" dir="auto">
       <button class="primary big" type="submit" data-i="savePass"></button>
+      <button id="skipPw" class="link" type="button" data-i="skipPw" hidden></button>
     </form>
 
     <div id="authMsg" class="msg" role="alert"></div>
