@@ -49,7 +49,7 @@ const STR = {
     errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    sensTitle: "سرعة كشف الغلط", sensHint: "الأسرع يكشف بسرعة لكن ممكن يغلط أحياناً. الدقيق أبطأ وأضمن.",
+    sensTitle: "سرعة كشف الغلط", sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
     findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
@@ -113,7 +113,7 @@ const STR = {
     errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    sensTitle: "Mistake detection speed", sensHint: "Faster flags sooner but may be wrong sometimes. Precise is slower and surer.",
+    sensTitle: "Mistake detection speed", sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise",
     micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…",
     findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
@@ -594,9 +594,16 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         me.timer = setTimeout(() => finish(me, true), 2500);
     } else if (e.type === "checker") {
       if (!inSeg(e.location, seg, fromAyah)) return;
-      if (e.state === "suspected") return;           // التخمين الأولي ما بنعرضه
       const el = wordEl(e.location);
-      if (e.state === "confirmed") {
+      if (e.state === "suspected") {
+        // زمّر فوراً عند الشك (بدون ما تستنى التأكيد، لأن التأكيد بيجي بعد وقف الكلام). بالوضع "دقيق" بنستنى التأكيد
+        const need = sens() === "fast" ? 0 : sens() === "mid" ? 0.6 : Infinity;
+        if (!mistakes.has(e.id) && (e.confidence ?? 1) >= need) {
+          alarm();
+          mistakes.set(e.id, el);
+          el?.classList.add("warn");
+        }
+      } else if (e.state === "confirmed") {
         if (!mistakes.has(e.id)) alarm();
         mistakes.set(e.id, el);
         el?.classList.add("bad");
