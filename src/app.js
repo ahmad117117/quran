@@ -1,4 +1,4 @@
-import { createTilawa, prepareMicrophone } from "@tilawa/core/web";
+import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
 import * as A from "./auth.js";
 
