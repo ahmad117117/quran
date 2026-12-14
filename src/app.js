@@ -65,6 +65,7 @@ const STR = {
     wt: ["معانقة", "ثلاث نقاط بمكانين قريبين: قف عند واحد منهما فقط، أو كمّل بدون وقوف، ولا تقف عندهما معاً"],
     wk: ["سكتة", "وقفة قصيرة بدون تنفّس ثم تكمّل (أربعة مواضع بالقرآن)"],
     wsj: ["سجدة التلاوة", "موضع سجدة تلاوة"],
+    compat: "وضع التوافق للجوالات الضعيفة", compatHint: "يشغّل محرك التسميع على المعالج بدل كرت الشاشة. جرّبه إذا كان التطبيق بطيء أو بيعلّق وقت التسميع.",
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -128,6 +129,7 @@ const STR = {
     wt: ["Mutual (mu‘anaqah)", "Three dots at two nearby places: stop at one of them only, or at neither, never both"],
     wk: ["Short pause", "A brief pause without taking a breath, then continue (four places in the Quran)"],
     wsj: ["Prostration", "A place of prostration of recitation"],
+    compat: "Compatibility mode for slower phones", compatHint: "Runs the recitation engine on the processor instead of the graphics chip. Try it if the app is slow or freezes while reciting.",
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
@@ -437,6 +439,7 @@ function loadEngine() {
     assetBase: new URL("v3/", location.href).href,   // كل الملفات من داخل التطبيق
     wasmPaths: new URL("v3/runtime/ort/", location.href).href,
     tier: __TIER__,
+    ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
     telemetry: false,
     storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
   }).catch((e) => { engine = null; throw e; });
@@ -995,6 +998,8 @@ $("markBtn").onclick = () => {
   if (m && m.i === i) { clearMark(); setStatus(t("unmarked")); }
   else { setMark(i, viewHash()); setStatus(t("marked", num(ayahs[i].a))); }
 };
+$("compat").checked = store.get("compat") === "1";
+$("compat").onchange = (e) => { store.set("compat", e.target.checked ? "1" : "0"); if (!run && !busy) engine = null; };
 $("allahRed").checked = allahOn();
 $("allahRed").onchange = (e) => { store.set("allah", e.target.checked ? "1" : "0"); applyLook(); };
 $("inkPick").value = inkColor() || "#1b1a16";
