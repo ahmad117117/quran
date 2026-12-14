@@ -388,11 +388,6 @@ const demo = (() => {
 
 applyLang();
 
-/* آخر إصدار */
-Promise.all(["android", "windows"].map((p) =>
-  fetch(`${BASE}${p}.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-)).then(([android, windows]) => { if (android || windows) { rel = { android, windows }; paintDownloads(); } });
-
 /* ---------- تحليلات الموقع ولوحة الإدارة ---------- */
 const SB_URL = "https://rqfuaocvbvvmvfevegbp.supabase.co";
 const SB_KEY = "sb_publishable_Mo6EWem2XKHeffIhAfFE7A_Dob1D2PS";
@@ -417,6 +412,16 @@ async function trackSiteEvent(event_type, platformName, version) {
   } catch {}
 }
 const currentVersion = (p) => rel?.[p]?.version || rel?.[p]?.build || "unknown";
+
+/* آخر إصدار + تسجيل زيارة واحدة للصفحة بعد تحميل بيانات النسخ */
+Promise.all(["android", "windows"].map((p) =>
+  fetch(`${BASE}${p}.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+)).then(([android, windows]) => {
+  if (android || windows) { rel = { android, windows }; paintDownloads(); }
+  const ua = navigator.userAgent || "";
+  const platformName = /Android/i.test(ua) ? "android" : /Windows/i.test(ua) ? "windows" : "other";
+  trackSiteEvent("page_view", platformName, platformName === "other" ? "unknown" : currentVersion(platformName));
+});
 
 $("dlAndroid").addEventListener("click", () => trackSiteEvent("download_click","android",currentVersion("android")));
 $("dlWin").addEventListener("click", () => trackSiteEvent("download_click","windows",currentVersion("windows")));

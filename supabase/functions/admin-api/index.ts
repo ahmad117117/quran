@@ -8,8 +8,9 @@ const ADMINS = new Set([
   "ahmad117ndnd@gmail.com",
 ]);
 
+const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
 const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("SITE_ORIGIN") || "*",
+  "Access-Control-Allow-Origin": SITE_ORIGIN || "null",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Vary": "Origin",
@@ -23,6 +24,8 @@ function reply(data: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
+  const origin = (req.headers.get("origin") || "").replace(/\/$/, "");
+  if (!SITE_ORIGIN || origin !== SITE_ORIGIN) return reply({ error: "origin_not_allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!["GET", "POST"].includes(req.method)) return reply({ error: "method_not_allowed" }, 405);
 

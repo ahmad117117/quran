@@ -2,9 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ALLOWED_ORIGIN = Deno.env.get("SITE_ORIGIN") || "";
+const ALLOWED_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
 const cors = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN || "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN || "null",
   "Access-Control-Allow-Headers": "apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -16,10 +16,10 @@ function reply(data: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
+  const origin = (req.headers.get("origin") || "").replace(/\/$/, "");
+  if (!ALLOWED_ORIGIN || origin !== ALLOWED_ORIGIN) return reply({ error: "origin_not_allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
-  const origin = req.headers.get("origin") || "";
-  if (ALLOWED_ORIGIN && origin !== ALLOWED_ORIGIN) return reply({ error: "origin_not_allowed" }, 403);
 
   try {
     const body = await req.json();
