@@ -436,23 +436,53 @@ let run = null;   // جلسة التسميع الحالية
 let busy = false;
 
 function loadEngine() {
-  // الاستدلال داخل worker حتى ما يتجمد الخيط الرئيسي (الواجهة) على الجوالات الضعيفة؛ وإذا فشل نرجع للخيط الرئيسي تلقائياً
+  // نفضّل Worker حتى لا يحتكر الاستدلال واجهة أندرويد، مع مسار بديل إذا تعذّر تشغيله.
   const useProxy = store.get("noproxy") !== "1";
-  try { ort.env.wasm.proxy = useProxy; } catch {}
-  const make = () => createTilawa({
-    assetBase: new URL("v3/", location.href).href,   // كل الملفات من داخل التطبيق
-    wasmPaths: new URL("v3/runtime/ort/", location.href).href,
-    tier: __TIER__,
-    ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
-    telemetry: false,
-    storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
-  });
-  engine ??= make().catch((e) => {
+  const setRuntimeMode = (proxy) => {
+    try { ort.env.wasm.proxy = proxy; } catch {}
+    // WebAssembly متعدد الخيوط يحتاج بيئة معزولة و SharedArrayBuffer.
+    // في WebView غير المعزول نستخدم خيطاً واحداً لتقليل مشاكل الذاكرة والتجمّد.
+    try {
+      const hw = Math.max(1, Number(navigator.hardwareConcurrency) || 2);
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(2, hw) : 1;
+    } catch {}
+  };
+  const make = (proxy) => {
+    setRuntimeMode(proxy);
+    return createTilawa({
+      assetBase: new URL("v3/", location.href).href,   // كل الملفات من داخل التطبيق
+      wasmPaths: new URL("v3/runtime/ort/", location.href).href,
+      tier: __TIER__,
+      ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
+      telemetry: false,
+      storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
+    });
+  };
+  engine ??= make(useProxy).catch(async (firstError) => {
+    // لا نعيد تحميل التطبيق تلقائياً؛ نجرب مرة واحدة دون Worker ثم نعرض الخطأ الحقيقي.
+    if (useProxy) {
+      store.set("noproxy", "1");
+      try { return await make(false); }
+      catch (fallbackError) { engine = null; throw fallbackError; }
+    }
     engine = null;
-    if (useProxy) { store.set("noproxy", "1"); location.reload(); }
-    throw e;
+    throw firstError;
   });
   return engine;
+}
+
+// تجهيز المحرك مسبقاً على أندرويد بعد ظهور الواجهة، كي لا ينتظر المستخدم أول ضغطة على المايك.
+// نؤجل التحميل حتى يصبح المتصفح خاملاً، ولا نبدأه إذا كان التطبيق بالخلفية.
+let engineWarmupScheduled = false;
+function scheduleEngineWarmup() {
+  if (engineWarmupScheduled || document.documentElement.classList.contains("locked") || !/Android/i.test(navigator.userAgent) || document.visibilityState !== "visible") return;
+  engineWarmupScheduled = true;
+  const warm = () => {
+    if (document.visibilityState !== "visible") { engineWarmupScheduled = false; return; }
+    loadEngine().catch(() => { engineWarmupScheduled = false; });
+  };
+  if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 7000 });
+  else setTimeout(warm, 2500);
 }
 
 
@@ -818,12 +848,21 @@ function surahStat(rec, s) {
 
 async function startJob({ rec, surah = null, from, to }) {
   if (job) return "busy";
-  const sizes = await sizesOf(rec);
-  const todo = [];
-  for (let i = from; i < to; i++) if (!sizes.has(i + 1)) todo.push(i);
-  const me = (job = { rec, surah, stop: false, done: 0, total: todo.length });
+  // احجز المهمة فوراً قبل أي await حتى لا ينشئ الضغط السريع مهمتي تنزيل متوازيتين.
+  const me = (job = { rec, surah, stop: false, done: 0, total: 0 });
   refreshDlBtn();
   if (surah) updateRow(surah);
+  let sizes;
+  try { sizes = await sizesOf(rec); }
+  catch (e) {
+    if (job === me) job = null;
+    refreshDlBtn();
+    throw e;
+  }
+  const todo = [];
+  for (let i = from; i < to; i++) if (!sizes.has(i + 1)) todo.push(i);
+  me.total = todo.length;
+  if (me.stop) { job = null; refreshDlBtn(); return "stopped"; }
   let failed = false, error = null, next = 0;
   const worker = async () => {
     while (!me.stop && !failed) {
@@ -1118,6 +1157,7 @@ function unlock() {
   for (const id of ["lPass", "cCode", "sPass", "sPass2", "sName"]) $(id).value = "";
   step = "login"; purpose = "login";
   renderAuth();
+  scheduleEngineWarmup();
 }
 function logout() {
   A.signOut();
@@ -1228,6 +1268,10 @@ setSize(+store.get("size") || 28);
 applyLang();
 initAuth(redirected);
 A.onLateLogin?.(() => afterGoogle());
+scheduleEngineWarmup();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") scheduleEngineWarmup();
+});
 
 
 /* ---------- التحديث ---------- */
@@ -1251,8 +1295,8 @@ async function checkUpdate() {
     if (!(Number(m.build) > Number(__BUILD__))) return;
     const site = __SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`;
     $("update").hidden = false;
+    // الشريط معلوماتي فقط؛ لا يبدأ التحديث إلا من زر "حدّث".
     $("updateBtn").onclick = () => openSite(site);
-    $("updateX").onclick = () => { $("update").hidden = true; };
   } catch {}
 }
 checkUpdate();

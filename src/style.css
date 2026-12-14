@@ -136,7 +136,7 @@ body.flash { animation:flash .6s; }
 #update[hidden] { display:none; }
 #update span { flex:1; }
 #update button { background:#fff; color:var(--accent); border-color:#fff; padding:6px 14px; }
-#update #updateX { background:transparent; color:#fff; border:none; font-size:22px; padding:0 6px; line-height:1; }
+#update button:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 
 /* القائمة الجانبية */
 #scrim { position:fixed; inset:0; z-index:40; background:#0007; opacity:0; pointer-events:none; transition:opacity .2s; }
