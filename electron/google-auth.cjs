@@ -5,7 +5,9 @@ const { app, shell, ipcMain } = require("electron");
 const http = require("http");
 
 const PORT = 53682;
-const ORIGIN = "app://quran";
+const APP_SCHEME = "app:";
+const APP_HOST = "quran";
+const AUTH_HOST = "rqfuaocvbvvmvfevegbp.supabase.co";
 const WAIT_MS = 3 * 60 * 1000;
 let pending = null;        // الدالة اللي بتسلّم الرد للواجهة، موجودة فقط أثناء محاولة دخول
 let serverOk = false;
@@ -30,7 +32,9 @@ const server = http.createServer((req, res) => {
     req.on("data", (c) => { if (body.length < 20000) body += c; });
     req.on("end", () => {
       // نقبل الرد بس إذا في محاولة دخول جارية من التطبيق (ما بنقبل شي عشوائي من صفحة ثانية)
-      if (!pending) { res.writeHead(409); return res.end("no login in progress"); }
+      if (!pending || req.headers.origin !== `http://127.0.0.1:${PORT}`) {
+        res.writeHead(403); return res.end("forbidden");
+      }
       const done = pending; pending = null;
       res.writeHead(200); res.end("ok");
       done(body);
@@ -46,8 +50,12 @@ server.listen(PORT, "127.0.0.1");
 // الواجهة بتطلب دخول جوجل: افتح الرابط بالمتصفح الأساسي واستنى الرد (النص بعد # أو "" إذا انتهى الوقت)
 ipcMain.handle("google-login", async (event, url) => {
   const sender = event.senderFrame?.url || event.sender.getURL();
-  if (!String(sender).startsWith(ORIGIN)) throw new Error("forbidden");
-  if (!/^https:\/\/[^/]+\/auth\/v1\/authorize\?/i.test(String(url))) throw new Error("bad url");
+  let senderUrl, authUrl;
+  try { senderUrl = new URL(String(sender)); authUrl = new URL(String(url)); }
+  catch { throw new Error("bad url"); }
+  if (senderUrl.protocol !== APP_SCHEME || senderUrl.hostname !== APP_HOST) throw new Error("forbidden");
+  if (authUrl.protocol !== "https:" || authUrl.hostname !== AUTH_HOST ||
+      authUrl.pathname !== "/auth/v1/authorize") throw new Error("bad url");
   if (!serverOk) throw new Error("local server unavailable (port " + PORT + " busy?)");
   if (pending) pending("");                          // محاولة قديمة معلّقة تنتهي
   const reply = new Promise((resolve) => { pending = resolve; });

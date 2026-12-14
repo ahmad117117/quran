@@ -99,6 +99,26 @@ ol li::marker { color:var(--gold); font-weight:600; }
 }
 @media (prefers-reduced-motion:reduce) { .mic::after, .verse .bad { animation:none; } .dl, .verse .w { transition:none; } }
 </style>
+
+<style>
+#adminEntry{position:fixed;inset-inline-end:12px;bottom:12px;z-index:20;border:1px solid #ffffff30;background:#10291e;color:#d9e8dd;border-radius:20px;padding:7px 12px;font-size:12px;opacity:.72}
+#adminPanel{position:fixed;inset:0;z-index:1000;background:#07130edb;display:none;overflow:auto;padding:18px}
+#adminPanel.open{display:block}
+#adminBox{max-width:980px;margin:3vh auto;background:#fff;color:#17231b;border-radius:18px;padding:20px;box-shadow:0 20px 70px #0008;direction:rtl}
+#adminBox input{width:100%;padding:12px;border:1px solid #ccd5ce;border-radius:10px;margin:6px 0 12px}
+#adminBox button{border:0;border-radius:9px;padding:9px 13px;background:#176b43;color:white;cursor:pointer;margin:3px}
+#adminBox button.secondary{background:#e8eee9;color:#183322}
+#adminBox button.danger{background:#a52d2d;color:white}
+#adminBox .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+#adminBox .admin-stat{background:#eef5f0;padding:13px;border-radius:12px}
+#adminBox .admin-stat b{display:block;font-size:25px}
+#adminBox .admin-table-wrap{overflow:auto}
+#adminBox table{width:100%;border-collapse:collapse;font-size:13px}
+#adminBox th,#adminBox td{padding:9px;border-bottom:1px solid #e1e7e2;text-align:right;white-space:nowrap}
+#adminBox .admin-msg{color:#a52d2d;min-height:22px}
+#adminBox h2,#adminBox h3{margin:8px 0}
+@media(max-width:600px){#adminPanel{padding:7px}#adminBox{padding:12px;margin:0 auto}#adminBox table{font-size:12px}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -182,6 +202,32 @@ ol li::marker { color:var(--gold); font-weight:600; }
   <div class="end"></div>
 </div>
 
+<button id="adminEntry" type="button">إدارة الموقع</button>
+<section id="adminPanel" aria-modal="true" role="dialog" aria-label="لوحة إدارة الموقع">
+ <div id="adminBox">
+  <div style="display:flex;align-items:center;gap:8px;justify-content:space-between">
+   <h2>لوحة إدارة رتّل مع الآغا</h2>
+   <button id="adminClose" class="secondary" type="button">إغلاق</button>
+  </div>
+  <div id="adminLogin">
+   <p>الدخول مخصص لحسابَي الإدارة المعتمدين فقط.</p>
+   <label for="adminEmail">البريد الإلكتروني</label><input id="adminEmail" type="email" autocomplete="username" dir="ltr">
+   <label for="adminPassword">كلمة المرور</label><input id="adminPassword" type="password" autocomplete="current-password">
+   <button id="adminSignIn" type="button">تسجيل الدخول</button>
+  </div>
+  <div id="adminDashboard" hidden>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <b id="adminWho"></b><div><button id="adminRefresh" class="secondary" type="button">تحديث البيانات</button><button id="adminSignOut" class="danger" type="button">خروج</button></div>
+   </div>
+   <h3>إحصائيات الموقع</h3><div id="adminStats" class="admin-grid"></div>
+   <h3>الحسابات المسجلة</h3>
+   <p style="font-size:12px;color:#58665d">تُعرض بيانات الحسابات فقط؛ كلمات المرور الأصلية غير قابلة للعرض. يمكن تعطيل الحساب أو إعادة تفعيله.</p>
+   <div class="admin-table-wrap"><table><thead><tr><th>البريد</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="adminUsers"></tbody></table></div>
+   <div style="display:flex;align-items:center;gap:8px;margin-top:12px"><button id="adminPrev" class="secondary" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" class="secondary" type="button">التالي</button></div>
+  </div>
+  <p id="adminMessage" class="admin-msg" role="status"></p>
+ </div>
+</section>
 <script>
 const VERSE = [[1, ["قُلْ", "هُوَ", "ٱللَّهُ", "أَحَدٌ"]], [2, ["ٱللَّهُ", "ٱلصَّمَدُ"]], [3, ["لَمْ", "يَلِدْ", "وَلَمْ", "يُولَدْ"]], [4, ["وَلَمْ", "يَكُن", "لَّهُۥ", "كُفُوًا", "أَحَدٌۢ"]]];   // [[آية، [كلمات]]]
 const FLAG = "3:4";          // الكلمة اللي بتتلوّن غلط بالعرض: آية 3، الكلمة الرابعة
@@ -346,6 +392,136 @@ applyLang();
 Promise.all(["android", "windows"].map((p) =>
   fetch(`${BASE}${p}.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 )).then(([android, windows]) => { if (android || windows) { rel = { android, windows }; paintDownloads(); } });
+
+/* ---------- تحليلات الموقع ولوحة الإدارة ---------- */
+const SB_URL = "https://rqfuaocvbvvmvfevegbp.supabase.co";
+const SB_KEY = "sb_publishable_Mo6EWem2XKHeffIhAfFE7A_Dob1D2PS";
+const adminEmails = new Set(["shrktalagha1@gmail.com","ahmad117ndnd@gmail.com"]);
+const adminPanel = $("adminPanel");
+let adminToken = null, adminPage = 1;
+const safeDate = (v) => v ? new Date(v).toLocaleString("ar") : "—";
+const visitorId = (() => {
+  try {
+    let v = localStorage.getItem("rattil_visitor_id");
+    if (!v) { v = crypto.randomUUID(); localStorage.setItem("rattil_visitor_id", v); }
+    return v;
+  } catch { return crypto.randomUUID(); }
+})();
+async function trackSiteEvent(event_type, platformName, version) {
+  try {
+    await fetch(`${SB_URL}/functions/v1/track-event`, {
+      method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json", apikey: SB_KEY },
+      body: JSON.stringify({ event_type, platform: platformName, version: String(version || "unknown"), visitor_key: visitorId })
+    });
+  } catch {}
+}
+const currentVersion = (p) => rel?.[p]?.version || rel?.[p]?.build || "unknown";
+
+$("dlAndroid").addEventListener("click", () => trackSiteEvent("download_click","android",currentVersion("android")));
+$("dlWin").addEventListener("click", () => trackSiteEvent("download_click","windows",currentVersion("windows")));
+
+function adminMessage(s="") { $("adminMessage").textContent = s; }
+function showAdminLogin() {
+  $("adminLogin").hidden = false; $("adminDashboard").hidden = true;
+  $("adminPassword").value = ""; $("adminEmail").value = "";
+}
+function openAdmin() { adminPanel.classList.add("open"); adminMessage(""); showAdminLogin(); }
+$("adminEntry").addEventListener("click", openAdmin);
+$("adminClose").addEventListener("click", () => adminPanel.classList.remove("open"));
+adminPanel.addEventListener("click", (e) => { if (e.target === adminPanel) adminPanel.classList.remove("open"); });
+
+async function adminRequest(path="", options={}) {
+  const r = await fetch(`${SB_URL}/functions/v1/admin-api${path}`, {
+    ...options,
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${adminToken}`, "Content-Type":"application/json", ...(options.headers||{}) },
+    cache:"no-store"
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "تعذر تنفيذ الطلب");
+  return j;
+}
+$("adminSignIn").addEventListener("click", async () => {
+  const email = $("adminEmail").value.trim().toLowerCase(), password = $("adminPassword").value;
+  if (!email || !password) return adminMessage("أدخل البريد وكلمة المرور.");
+  if (!adminEmails.has(email)) return adminMessage("هذا الحساب غير مخوّل للإدارة.");
+  $("adminSignIn").disabled = true; adminMessage("جارٍ التحقق...");
+  try {
+    const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+      method:"POST", headers:{ apikey:SB_KEY, "Content-Type":"application/json" },
+      body:JSON.stringify({ email, password })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.access_token) throw new Error("بيانات الدخول غير صحيحة.");
+    adminToken = j.access_token;
+    $("adminWho").textContent = email;
+    await loadAdminData();
+    $("adminLogin").hidden = true; $("adminDashboard").hidden = false;
+    $("adminPassword").value = "";
+  } catch(e) { adminToken = null; adminMessage(e.message || "تعذر تسجيل الدخول."); }
+  finally { $("adminSignIn").disabled = false; }
+});
+async function loadAdminData() {
+  adminMessage("جارٍ تحميل البيانات...");
+  try {
+    const data = await adminRequest(`?page=${adminPage}`);
+    const stats = data.stats || [];
+    const sum = (type) => stats.filter(x=>x.event_type===type).reduce((n,x)=>n+Number(x.total||0),0);
+    const visits = sum("page_view"), downloads = sum("download_click");
+    $("adminStats").replaceChildren();
+    for (const [label,value] of [["زيارات الموقع المسجلة",visits],["نقرات بدء التنزيل",downloads]]) {
+      const card=document.createElement("div"); card.className="admin-stat";
+      const b=document.createElement("b"); b.textContent=value.toLocaleString("ar");
+      const small=document.createElement("span"); small.textContent=label;
+      card.append(b,small); $("adminStats").append(card);
+    }
+    const byVersion = document.createElement("div"); byVersion.className="admin-stat";
+    const title=document.createElement("b"); title.textContent="التنزيلات حسب النسخة";
+    byVersion.append(title);
+    stats.filter(x=>x.event_type==="download_click").forEach(x=>{
+      const line=document.createElement("div");
+      line.textContent=`${x.platform} · ${x.version}: ${Number(x.total).toLocaleString("ar")}`;
+      byVersion.append(line);
+    });
+    $("adminStats").append(byVersion);
+    const body=$("adminUsers"); body.replaceChildren();
+    (data.users||[]).forEach(u=>{
+      const tr=document.createElement("tr");
+      const cells=[u.email,safeDate(u.created_at),safeDate(u.last_sign_in_at),u.banned_until?"معطّل":"نشط"];
+      cells.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+      const action=document.createElement("td"), btn=document.createElement("button");
+      const disabled=!!u.banned_until; btn.textContent=disabled?"إعادة التفعيل":"تعطيل";
+      btn.className=disabled?"secondary":"danger";
+      btn.addEventListener("click",async()=>{
+        btn.disabled=true;
+        try { await adminRequest("",{method:"POST",body:JSON.stringify({action:"set_user_status",user_id:u.id,status:disabled?"active":"disabled"})}); await loadAdminData(); }
+        catch(e){adminMessage(e.message);}
+        finally{btn.disabled=false;}
+      });
+      const reset=document.createElement("button"); reset.className="secondary"; reset.textContent="إرسال رابط تغيير كلمة المرور";
+      reset.addEventListener("click",async()=>{
+        reset.disabled=true;
+        try {
+          const rr=await fetch(`${SB_URL}/auth/v1/recover`,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:u.email})});
+          if(!rr.ok) throw new Error("تعذر إرسال رابط الاستعادة.");
+          adminMessage("إذا كان البريد صالحاً، سيصل إليه رابط إعادة تعيين كلمة المرور.");
+        } catch(e){adminMessage(e.message);}
+        finally{reset.disabled=false;}
+      });
+      action.append(btn,reset);tr.append(action);body.append(tr);
+    });
+    $("adminPage").textContent=`الصفحة ${data.page}`;
+    $("adminPrev").disabled=adminPage<=1;
+    $("adminNext").disabled=(data.users||[]).length<100;
+    adminMessage("");
+  } catch(e) { adminMessage(e.message || "تعذر تحميل لوحة الإدارة."); }
+}
+$("adminRefresh").addEventListener("click",loadAdminData);
+$("adminPrev").addEventListener("click",()=>{adminPage=Math.max(1,adminPage-1);loadAdminData();});
+$("adminNext").addEventListener("click",()=>{adminPage++;loadAdminData();});
+$("adminSignOut").addEventListener("click",()=>{adminToken=null;adminPage=1;showAdminLogin();adminMessage("تم تسجيل الخروج.");});
 </script>
+
+
 </body>
 </html>

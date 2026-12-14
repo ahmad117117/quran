@@ -17,7 +17,10 @@ app.whenReady().then(() => {
     if (!file.startsWith(root + path.sep)) return new Response("", { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
   });
-  const mine = (url) => String(url).startsWith("app://quran");
+  const mine = (url) => {
+    try { const u = new URL(String(url)); return u.protocol === "app:" && u.hostname === "quran"; }
+    catch { return false; }
+  };
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) =>
     done(mine(wc.getURL()) && (perm === "media" || perm === "screen-wake-lock")));
   const win = new BrowserWindow({
