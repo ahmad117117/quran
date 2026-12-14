@@ -1,0 +1,14 @@
+# لما تتغيّر صفحة التحميل (docs/) بنقلّ Render يعيد النشر
+name: site
+on:
+  push:
+    paths: ["docs/**"]
+  workflow_dispatch:
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { HOOK: "${{ secrets.RENDER_DEPLOY_HOOK }}" }
+        run: |
+          if [ -z "$HOOK" ]; then echo "::error::ناقص RENDER_DEPLOY_HOOK"; exit 1; fi
+          curl -fsS -X POST "$HOOK"

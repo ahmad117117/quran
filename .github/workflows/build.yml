@@ -26,7 +26,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: node scripts/build.mjs
-        env: { TIER: lite }
+        env: { TIER: lite, DL_BASE: "${{ secrets.SITE_URL }}" }
       - run: npx cap add android && node scripts/android-perms.mjs && npx cap sync android
       - run: chmod +x gradlew && ./gradlew assembleRelease
         working-directory: android
@@ -47,7 +47,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: "رَتِّل مع الآغا - إصدار ${{ github.run_number }}"
+          name: "رتل مع الاغا - إصدار ${{ github.run_number }}"
           files: rattil.apk
           make_latest: true
   windows:
@@ -63,7 +63,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install
       - run: node scripts/build.mjs
-        env: { TIER: full }
+        env: { TIER: full, DL_BASE: "${{ secrets.SITE_URL }}" }
       - run: npm run win
       - uses: actions/upload-artifact@v4
         with:
@@ -73,3 +73,13 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           files: dist/Rattil-Al-Agha.exe
+  publish:
+    # بعد ما ينتهي البناء: قلّ لـ Render يسحب آخر إصدار وينشرو (Render هو اللي بيستضيف الصفحة والتحميل)
+    needs: [apk, windows]
+    if: ${{ always() && needs.apk.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env: { HOOK: "${{ secrets.RENDER_DEPLOY_HOOK }}" }
+        run: |
+          if [ -z "$HOOK" ]; then echo "::error::ناقص RENDER_DEPLOY_HOOK"; exit 1; fi
+          curl -fsS -X POST "$HOOK"
