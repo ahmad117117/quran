@@ -52,6 +52,10 @@ const STR = {
     sensTitle: "سرعة كشف الغلط", sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
+    findTimeout: "تأخر تجهيز البحث. أوقفنا المحاولة؛ جرّب مرة ثانية.", findCancelled: "تم إلغاء البحث بالقراءة.",
+    wrongReading: "تنبيه: ابتعدت القراءة عن المقطع المحدد. أبقينا التحديد بمكانه حتى لا نقفز إلى آية متشابهة.",
+    startTimeout: "تأخر تشغيل محرك التسميع. أوقفنا المحاولة؛ تحقق من الاتصال أو أعد المحاولة.",
+    startCancelled: "تم إلغاء تجهيز التسميع.",
     findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
     gSetSub: "حسابك جاهز. عيّن كلمة سر لتقدر تدخل فيها كمان بدون جوجل", skipPw: "لاحقاً",
     fontColor: "لون الخط", fontColorReset: "الافتراضي", allahRed: "اسم الجلالة بالأحمر", allahRedHint: "يلوّن «الله» وما التصق به مثل «والله» و«بالله» بلون أحمر غامق",
@@ -134,6 +138,8 @@ const STR = {
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
+    startTimeout: "Recitation setup took too long. Please check your connection and try again.",
+    startCancelled: "Recitation setup cancelled.", findCancelled: "Recitation search cancelled.",
     micDenied: "Please allow the app to use the microphone", err: (m) => `Error: ${m}`,
     doneMistakes: (n) => `Done. Mistakes: ${n} (in red)`, doneClean: "Done. No confirmed mistakes 👍",
     stopMicFirst: "Stop the mic first", playing: "Playing… tap ⏸ to stop", playDone: "Playback finished",
@@ -168,13 +174,18 @@ const STR = {
   },
 };
 let lang = store.get("lang") === "en" ? "en" : "ar";
-const t = (k, ...a) => { const v = STR[lang][k] ?? STR.ar[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+const t = (k, ...a) => { const v = STR[lang][k] ?? STR.ar[k] ?? STR.en[k] ?? k; return typeof v === "function" ? v(...a) : v; };
 const num = (n) => n.toLocaleString(lang === "ar" ? "ar-EG" : "en", { useGrouping: false });
 const fmt = (b) => `${(b / 1048576).toLocaleString(lang === "ar" ? "ar-EG" : "en", { maximumFractionDigits: 1 })} ${t("mb")}`;
 const sname = (i) => (lang === "ar" ? data.surahs[i - 1] : EN[i - 1]);
 const titleOf = (v) => (v.type === "p" ? `${t("pageWord")} ${num(v.n)}` : `${t("surahWord")} ${sname(v.n)}`);
 const key = (r) => `${r.surah}:${r.ayah}:${r.word}`;
-const norm = (s) => s.replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
+const norm = (s) => s
+  .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+  .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+  .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+  .replace(/\s+/g, " ").toLowerCase();
 const ALLAH = /^[وفءا]{0,2}[بت]?ا?لله$/;
 const isAllah = (w) => ALLAH.test(norm(w).replace(/[\u06D6-\u06ED]/g, ""));
 const allahOn = () => store.get("allah") === "1";
@@ -365,7 +376,7 @@ function syncRange() {
     el.classList.toggle("out", +el.dataset.x < rng.from || +el.dataset.x > rng.to);
   paintMark();
 }
-function lockRange() { $("rFrom").disabled = $("rTo").disabled = !!(run || busy); }
+function lockRange() { $("rFrom").disabled = $("rTo").disabled = !!(run || busy || finishing); }
 function rangeSegments() {   // مقاطع النطاق: كل مقطع داخل سورة واحدة
   const out = [];
   for (let i = rng.from; i <= rng.to; i++) {
@@ -417,7 +428,7 @@ function tone(freq, duration, offset = 0, volume = 0.2) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    audio ??= new Ctx();
+    if (!audio || audio.state === "closed") audio = new Ctx();
     if (audio.state === "suspended") audio.resume().catch(() => {});
     const osc = audio.createOscillator();
     const gain = audio.createGain();
@@ -450,17 +461,32 @@ function alarm(kind = "normal") {
 
 /* ---------- التسميع ---------- */
 let engine = null;
+let engineController = null;
 let ortModulePromise = null;
-const getOrt = () => ortModulePromise ??= import("onnxruntime-web/all");
+const getOrt = () => {
+  if (!ortModulePromise) {
+    ortModulePromise = import("onnxruntime-web/all").catch((err) => {
+      ortModulePromise = null; // يسمح بإعادة المحاولة بعد فشل تحميل ملف المكتبة
+      throw err;
+    });
+  }
+  return ortModulePromise;
+};
 let run = null;   // جلسة التسميع الحالية
 let busy = false;
+let finishing = false; // يمنع بدء جلسة جديدة أثناء تحرير المايك أو الانتقال للسورة التالية
 
 function loadEngine() {
   if (engine) return engine;
-  // تحميل ONNX عند أول حاجة للمحرك فقط، بدل تحميله مع أول شاشة للتطبيق.
+  // تحميل ONNX عند أول حاجة للمحرك فقط. التخزين الافتراضي للـ SDK يحتفظ بالنموذج بين مرات التشغيل.
+  const controller = new AbortController();
+  engineController = controller;
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 90000);
   const useProxy = store.get("noproxy") !== "1";
   const make = async (proxy) => {
     const ort = await getOrt();
+    if (controller.signal.aborted) throw new DOMException("Engine loading aborted", "AbortError");
     try { ort.env.wasm.proxy = proxy; } catch {}
     // WebAssembly متعدد الخيوط يحتاج بيئة معزولة و SharedArrayBuffer.
     // في WebView غير المعزول نستخدم خيطاً واحداً لتقليل مشاكل الذاكرة والتجمّد.
@@ -474,10 +500,15 @@ function loadEngine() {
       tier: __TIER__,
       ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
       telemetry: false,
-      storage: { get: async () => null, put: async () => {}, delete: async () => {}, keys: async () => [] },
+      signal: controller.signal,
     });
   };
   const attempt = make(useProxy).catch(async (firstError) => {
+    if (controller.signal.aborted) {
+      if (engine === attempt) engine = null;
+      if (timedOut) throw new Error(t("startTimeout"));
+      throw firstError;
+    }
     if (useProxy) {
       store.set("noproxy", "1");
       try { return await make(false); }
@@ -487,7 +518,20 @@ function loadEngine() {
     throw firstError;
   });
   engine = attempt;
+  attempt.finally(() => {
+    clearTimeout(timeout);
+    if (engineController === controller) engineController = null;
+  }).catch(() => {});
   return attempt;
+}
+
+async function resetEngine() {
+  const old = engine;
+  const controller = engineController;
+  engine = null;
+  engineController = null;
+  try { controller?.abort(); } catch {}
+  try { const instance = await old; instance?.dispose?.(); } catch {}
 }
 
 // تجهيز المحرك مسبقاً على أندرويد بعد ظهور الواجهة، كي لا ينتظر المستخدم أول ضغطة على المايك.
@@ -522,7 +566,7 @@ function followsForFind(previous, next) {
   if (previous.surah !== next.surah) return false;
   if (previous.ayah === next.ayah) {
     const d = next.word - previous.word;
-    return d >= 1 && d <= 9; // لا نعتبر تكرار نفس الكلمة أربع مرات دليلاً على موضع صحيح
+    return d >= 1 && d <= 3; // نسمح بفقد كلمة أو كلمتين فقط، لا بقفزة واسعة إلى موضع مشابه
   }
   if (next.ayah === previous.ayah + 1) {
     const prevAyah = ayahs[firstOfSurah[previous.surah] + previous.ayah - 1];
@@ -531,7 +575,13 @@ function followsForFind(previous, next) {
   return false;
 }
 async function startFind() {
-  if (finder) return stopFind();
+  if (finder) {
+    await stopFind();
+    const out = $("findMsg");
+    out.hidden = false;
+    out.textContent = t("findCancelled");
+    return;
+  }
   if (run || busy) return setStatus(t("stopMicFirst"));
   stopPlay();
   const f = (finder = { prepared: null, mic: null, session: null, timer: null, hits: [] });
@@ -569,6 +619,8 @@ async function startFind() {
       if (e.state !== "locked" || !c?.word) return;
       if (Number.isFinite(c.confidence) && c.confidence < 0.62) return;
       const prev = f.hits.at(-1)?.word;
+      // قد يرسل المحرك الموضع نفسه عبر عدة إطارات صوتية؛ تجاهل التكرار بدلاً من تصفير التسلسل.
+      if (prev && prev.surah === c.word.surah && prev.ayah === c.word.ayah && prev.word === c.word.word) return;
       if (!followsForFind(prev, c.word)) f.hits = [];
       f.hits.push({ word: c.word, start: c.span?.start || c.word });
       if (f.hits.length > 5) f.hits.shift();
@@ -585,13 +637,17 @@ async function startFind() {
     if (finder !== f) { try { await f.mic.stop(); } catch {} return; }
     out.textContent = t("findListen");
   } catch (err) {
-    if (finder === f) await stopFind();
-    out.textContent = err?.reason === "denied" ? t("micDenied") : t("err", err?.message || err);
+    // لا تستبدل رسالة انتهاء المهلة برسالة خطأ متأخرة بعد أن أوقف المستخدم البحث.
+    if (finder === f) {
+      await stopFind();
+      out.textContent = err?.reason === "denied" ? t("micDenied") : t("err", err?.message || err);
+    }
   }
 }
 
+let pendingStart = null;
 async function start() {
-  if (busy || run) return;
+  if (busy || run || finishing) return;
   if (finder) await stopFind();
   stopPlay();
   busy = true;
@@ -600,12 +656,32 @@ async function start() {
   const hash = location.hash;
   let prepared = null;
   let micOwnsPrepared = false;
+  let startTimer = null;
+  let rejectCancel;
+  let cancelled = false;
+  const cancelPromise = new Promise((_, reject) => { rejectCancel = reject; });
+  const pending = {
+    cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      rejectCancel(Object.assign(new Error(t("startCancelled")), { code: "START_CANCELLED" }));
+    },
+  };
+  pendingStart = pending;
+  $("mic").classList.add("on"); // أثناء التحضير يتحول الزر إلى إيقاف/إلغاء
   try {
-    // هذان السطران داخل try: فشل المايك أو AudioContext لن يترك busy عالقاً.
-    prepared = prepareMicrophone(); // يبقى ضمن ضغطة المستخدم لتفادي رفض إذن المايك
-    try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+    prepared = prepareMicrophone(); // يجب استدعاؤه مباشرة ضمن ضغطة المستخدم
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && (!audio || audio.state === "closed")) audio = new Ctx();
+    } catch {}
     setStatus(t("preparing"));
-    const tilawa = await loadEngine();
+    const timeoutPromise = new Promise((_, reject) => {
+      startTimer = setTimeout(() => reject(Object.assign(new Error(t("startTimeout")), { code: "START_TIMEOUT" })), 60000);
+    });
+    const tilawa = await Promise.race([loadEngine(), cancelPromise, timeoutPromise]);
+    clearTimeout(startTimer);
+    if (pendingStart === pending) pendingStart = null;
     if (location.hash !== hash) return;
     const index = 0;
     const fromAyah = segments[0].fromAyah;
@@ -613,9 +689,14 @@ async function start() {
     await listen(tilawa, index, fromAyah, new Map(), prepared);
     micOwnsPrepared = run !== null;
   } catch (e) {
-    setStatus(e?.reason === "denied" ? t("micDenied") : t("err", e?.message || e));
+    if (e?.code === "START_CANCELLED") setStatus(t("startCancelled"));
+    else if (e?.code === "START_TIMEOUT") setStatus(t("startTimeout"));
+    else setStatus(e?.reason === "denied" ? t("micDenied") : t("err", e?.message || e));
   } finally {
+    clearTimeout(startTimer);
+    if (pendingStart === pending) pendingStart = null;
     if (!micOwnsPrepared) { try { prepared?.release?.(); } catch {} }
+    if (!run) $("mic").classList.remove("on");
     busy = false;
     lockRange();
   }
@@ -750,25 +831,32 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
 }
 
 async function finish(me = run, completed = false) {
-  if (!me || run !== me) return;
-  // حرّر حالة الجلسة أولاً حتى لا تمنع جلسة متأخرة بدء جلسة جديدة.
+  if (!me || run !== me || finishing) return;
+  // اقفل بدء جلسة ثانية طوال تحرير المايك أو الانتقال بين السور.
+  finishing = true;
   run = null;
   clearTimeout(me.timer);
-  $("mic").classList.remove("on");
-  try { await me.lock?.release?.(); } catch {}
-  try { await me.mic?.stop?.(); } catch {}
-  try { me.session?.dispose?.(); } catch {}
-  if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
-  if (completed && me.index + 1 < segments.length) {
-    // الصفحة فيها أكثر من سورة: كمّل للسورة التالية.
-    const next = me.index + 1;
-    try {
-      await listen(await loadEngine(), next, segments[next].fromAyah, me.mistakes);
-      return;
-    } catch (e) { setStatus(t("err", e?.message || e)); }
-  }
+  $("mic").classList.add("on");
   lockRange();
-  setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
+  try {
+    try { await me.lock?.release?.(); } catch {}
+    try { await me.mic?.stop?.(); } catch {}
+    try { me.session?.dispose?.(); } catch {}
+    if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
+    if (completed && me.index + 1 < segments.length) {
+      // الصفحة فيها أكثر من سورة: كمّل للسورة التالية قبل فتح جلسة يدوية جديدة.
+      const next = me.index + 1;
+      try {
+        await listen(await loadEngine(), next, segments[next].fromAyah, me.mistakes);
+        return;
+      } catch (e) { setStatus(t("err", e?.message || e)); }
+    }
+    setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
+  } finally {
+    finishing = false;
+    if (!run) $("mic").classList.remove("on");
+    lockRange();
+  }
 }
 
 /* ---------- التخزين المحلي للصوت ---------- */
@@ -826,12 +914,16 @@ async function dbTotal() {
 }
 async function dbDelete(rec, nums) {
   const db = await idb;
-  if (!db) return;
-  await new Promise((res) => {
-    const tx = db.transaction("a", "readwrite");
+  if (!db) throw new Error("storage unavailable");
+  await new Promise((resolve, reject) => {
+    let tx;
+    try { tx = db.transaction("a", "readwrite"); }
+    catch (e) { reject(e); return; }
     const o = tx.objectStore("a");
     nums.forEach((n) => o.delete(`${rec}:${n}`));
-    tx.oncomplete = tx.onerror = tx.onabort = res;
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("delete transaction failed"));
+    tx.onabort = () => reject(tx.error || new Error("delete transaction aborted"));
   });
   const sizes = await sizesOf(rec);
   nums.forEach((n) => sizes.delete(n));
@@ -933,8 +1025,15 @@ async function togglePlay() {
   const me = (playing = { hash: viewHash(), last: null });
   setPlayUI(true);
   setStatus(t("playing"));
-  for (; i < to && playing === me; i++) if (!(await playOne(i, me))) break;
-  if (playing === me) { stopPlay(); setStatus(t("playDone")); } else if (playing === null) setPlayUI(false);
+  let failed = false;
+  for (; i < to && playing === me; i++) {
+    if (!(await playOne(i, me))) { failed = playing === me; break; }
+  }
+  if (playing === me) {
+    stopPlay();
+    if (failed) setStatus(t("audioFail"));
+    else setStatus(t("playDone"));
+  } else if (playing === null) setPlayUI(false);
 }
 
 /* ---------- التنزيل ---------- */
@@ -1081,37 +1180,45 @@ async function updateSummary() {
 }
 async function onRow(s) {
   const rec = currentReciter();
-  if (job) { if (job.surah === s) job.stop = true; return; }
+  if (job) { if (job.surah === s) { job.stop = true; job.controller?.abort(); } return; }
   const st = surahStat(rec, s);
   if (st.c === cnt[s]) {
     if (!confirm(t("confirmDel", sname(s)))) return;
-    await dbDelete(rec, Array.from({ length: cnt[s] }, (_, i) => firstOfSurah[s] + i + 1));
-    updateRow(s); updateSummary(); refreshDlBtn();
+    try {
+      await dbDelete(rec, Array.from({ length: cnt[s] }, (_, i) => firstOfSurah[s] + i + 1));
+      updateRow(s); updateSummary(); refreshDlBtn();
+    } catch (e) { setStatus(t("dlStorage", e?.message || e)); }
     return;
   }
-  await startJob({ rec, surah: s, from: firstOfSurah[s], to: firstOfSurah[s] + cnt[s] });
-  updateRow(s);
+  try {
+    const r = await startJob({ rec, surah: s, from: firstOfSurah[s], to: firstOfSurah[s] + cnt[s] });
+    if (r === "fail") setStatus(t("dlFail"));
+    updateRow(s);
+  } catch (e) { setStatus(t("dlStorage", e?.message || e)); }
 }
 $("dlAll").onclick = async () => {
-  if (allCtl) { allCtl.stop = true; if (job) job.stop = true; return; }
+  if (allCtl) { allCtl.stop = true; if (job) { job.stop = true; job.controller?.abort(); } return; }
   if (job || !confirm(t("confirmAll"))) return;
   const rec = currentReciter();
   const ctl = (allCtl = { stop: false });
   updateSummary();
-  for (let s = 1; s <= 114 && !ctl.stop; s++) {
-    if (surahStat(rec, s).c === cnt[s]) continue;
-    const r = await startJob({ rec, surah: s, from: firstOfSurah[s], to: firstOfSurah[s] + cnt[s] });
-    if (r === "fail" || r === "busy") break;
-  }
-  allCtl = null;
-  updateSummary();
+  try {
+    for (let s = 1; s <= 114 && !ctl.stop; s++) {
+      if (surahStat(rec, s).c === cnt[s]) continue;
+      const r = await startJob({ rec, surah: s, from: firstOfSurah[s], to: firstOfSurah[s] + cnt[s] });
+      if (r === "fail" || r === "busy") break;
+    }
+  } catch (e) { setStatus(t("dlStorage", e?.message || e)); }
+  finally { allCtl = null; await updateSummary(); }
 };
 $("delAll").onclick = async () => {
-  if (job || !confirm(t("confirmDelAll"))) return;
+  if (job || allCtl || !confirm(t("confirmDelAll"))) return;
   const rec = currentReciter();
-  await dbDelete(rec, [...(await sizesOf(rec)).keys()]);
-  renderDownloads();
-  refreshDlBtn();
+  try {
+    await dbDelete(rec, [...(await sizesOf(rec)).keys()]);
+    renderDownloads();
+    refreshDlBtn();
+  } catch (e) { setStatus(t("dlStorage", e?.message || e)); }
 };
 
 /* ---------- الإعدادات ---------- */
@@ -1155,7 +1262,7 @@ function go(delta) {
   const n = Math.min(max, Math.max(1, view.n + delta));
   location.replace(`#/${view.type}/${n}`);
 }
-$("mic").onclick = () => (run ? finish() : start());
+$("mic").onclick = () => (run ? finish() : pendingStart ? pendingStart.cancel() : start());
 $("findBtn").onclick = startFind;
 $("waqfBtn").onclick = () => { location.hash = "#/waqf"; };
 $("play").onclick = togglePlay;
@@ -1179,7 +1286,10 @@ $("markBtn").onclick = () => {
   else { setMark(i, viewHash()); setStatus(t("marked", num(ayahs[i].a))); }
 };
 $("compat").checked = store.get("compat") === "1";
-$("compat").onchange = (e) => { store.set("compat", e.target.checked ? "1" : "0"); if (!run && !busy) engine = null; };
+$("compat").onchange = (e) => {
+  store.set("compat", e.target.checked ? "1" : "0");
+  if (!run && !busy) void resetEngine();
+};
 $("allahRed").checked = allahOn();
 $("allahRed").onchange = (e) => { store.set("allah", e.target.checked ? "1" : "0"); applyLook(); };
 $("inkPick").value = inkColor() || "#1b1a16";
@@ -1406,9 +1516,9 @@ $("ver").textContent = __BUILD__ !== "0" ? `v${__VERSION__} (${__BUILD__})` : ""
 const isDesktop = /Electron/.test(navigator.userAgent);
 async function openSite(url) {
   if (isDesktop) { window.open(url); return; }
-  // على أندرويد: رابط خارجي بيفتحه كابسيتور بمتصفح الجوال الحقيقي (كروم) بدل نافذة داخل التطبيق،
-  // لأن النافذة الداخلية بتمنع تنزيل ملفات APK عند بعض الجوالات
-  try { location.href = url; } catch { try { await Browser.open({ url }); } catch { window.open(url, "_blank"); } }
+  // افتح صفحة التحميل بمتصفح النظام؛ لا تعتمد على location.href لأنه قد يبقي التنقل داخل WebView.
+  try { await Browser.open({ url }); }
+  catch { try { location.href = url; } catch { window.open(url, "_blank"); } }
 }
 async function checkUpdate() {
   if (!__DL_BASE__ || __BUILD__ === "0") return;

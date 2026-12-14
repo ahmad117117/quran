@@ -21,11 +21,16 @@ app.whenReady().then(() => {
     try { const u = new URL(String(url)); return u.protocol === "app:" && u.hostname === "quran"; }
     catch { return false; }
   };
-  session.defaultSession.setPermissionRequestHandler((wc, perm, done) =>
-    done(mine(wc.getURL()) && (perm === "media" || perm === "screen-wake-lock")));
+  session.defaultSession.setPermissionRequestHandler((wc, perm, done, details) => {
+    const requestingUrl = details?.requestingUrl || wc.getURL();
+    done(mine(requestingUrl) && (perm === "media" || perm === "screen-wake-lock"));
+  });
   const win = new BrowserWindow({
     width: 900, height: 900, autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!mine(url)) event.preventDefault();
   });
   win.loadURL("app://quran/index.html");
 });

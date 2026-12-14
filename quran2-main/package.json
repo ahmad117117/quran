@@ -1,0 +1,45 @@
+{
+  "name": "quran-tasmee",
+  "productName": "رتل مع الاغا",
+  "version": "1.2.1",
+  "description": "رتل مع الاغا | تلاوة وتدبر",
+  "author": "me",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "web": "node scripts/build.mjs",
+    "win": "electron-builder --win nsis --publish never",
+    "start": "electron ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.1.0",
+    "@capacitor/browser": "^7.0.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@fontsource/amiri-quran": "^5.3.1",
+    "@tilawa/core": "2.4.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "onnxruntime-web": "1.30.0",
+    "quran-meta": "^6.0.0"
+  },
+  "build": {
+    "appId": "com.tasmee.quran",
+    "productName": "رتل مع الاغا",
+    "files": [
+      "electron/**",
+      "www/**"
+    ],
+    "asar": true,
+    "win": {
+      "artifactName": "Rattil-Al-Agha.exe",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "shortcutName": "رتل مع الاغا"
+    }
+  }
+}

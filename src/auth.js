@@ -182,8 +182,9 @@ if (isNative) {
 // بنفتح المتصفح الأساسي للجوال (كروم عادةً) مو التبويب الداخلي: كابسيتور بيفتح أي رابط خارجي
 // عبر Intent للمتصفح الافتراضي. وإذا فشل لأي سبب بنرجع للتبويب الداخلي.
 async function openSystemBrowser(url) {
-  try { location.href = url; return; } catch {}
-  await Browser.open({ url });
+  // Browser.open يفتح Custom Tab / متصفح النظام؛ location.href يبقي المستخدم غالباً داخل WebView.
+  try { await Browser.open({ url }); }
+  catch { location.href = url; }
 }
 async function googleNative() {
   fail("cancel");                                   // أي محاولة قديمة معلّقة تنتهي
