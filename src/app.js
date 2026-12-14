@@ -98,7 +98,7 @@ const STR = {
     subCode: "اكتب بريدك وبنبعتلك كود للدخول", subSet: "آخر خطوة: اختار اسم وكلمة سر لحسابك", savePass: "حفظ ودخول",
     errEmail: "اكتب بريد إلكتروني صحيح", errCode: "الكود غلط أو انتهت صلاحيته", errNet: "ما في اتصال بالنت",
     errRate: "طلبات كتير. استنى شوي وجرّب من جديد", errSame: "كلمة السر الجديدة نفس القديمة",
-    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية",
+    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",
   },
   en: {
     app: "Rattil with Al-Agha | Recitation & Reflection", sub: "Recite from memory and get instant correction",
@@ -161,7 +161,7 @@ const STR = {
     subCode: "Enter your email and we'll send you a sign-in code", subSet: "Last step: choose a name and a password", savePass: "Save and continue",
     errEmail: "Enter a valid email", errCode: "The code is wrong or has expired", errNet: "No internet connection",
     errRate: "Too many requests. Wait a bit and try again", errSame: "The new password is the same as the old one",
-    errDesktopOld: "Google sign-in on desktop needs the latest app version", errGTimeout: "Timed out. Please try again",
+    errDesktopOld: "Google sign-in on desktop needs the latest app version", errGTimeout: "Timed out. Please try again", errGCancel: "Google sign-in was cancelled. Try again",
   },
 };
 let lang = store.get("lang") === "en" ? "en" : "ar";
@@ -1021,6 +1021,7 @@ const cleanEmail = (v) => v.trim().toLowerCase();
 function errMsg(e) {
   if (e?.code === "desktop_old") return t("errDesktopOld");
   if (e?.code === "timeout") return t("errGTimeout");
+  if (e?.code === "cancel") return t("errGCancel");
   if (!e?.status) return /fetch|network|load failed/i.test(e?.message || "") || e instanceof TypeError ? t("errNet") : (e?.message || t("errNet"));
   const c = e.code || "";
   if (e.status === 429 || /rate_limit/.test(c) || /rate limit|too many|only request this after/i.test(e.message)) return t("errRate");
@@ -1205,6 +1206,7 @@ applyLook();
 setSize(+store.get("size") || 28);
 applyLang();
 initAuth(redirected);
+A.onLateLogin?.(() => afterGoogle());
 
 
 /* ---------- التحديث ---------- */
