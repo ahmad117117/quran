@@ -1,4 +1,4 @@
-import { createTilawa, prepareMicrophone } from "@tilawa/core/web";  
+import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
 import * as A from "./auth.js";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
@@ -52,7 +52,10 @@ const STR = {
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
     sensTitle: "سرعة كشف الغلط", sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق", sensSaved: "تم حفظ سرعة كشف الخطأ، وتُطبّق على جلسة التسميع التالية.", sensNext: "سيتم تطبيق السرعة الجديدة بعد إيقاف التسميع وبدء جلسة جديدة.",
-    micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
+    micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط الزر للإلغاء)", findStopLbl: "إيقاف البحث", findPrep: "عم يجهز المحرك…",
+    jumpMsg: "⚠ انتقلت لآية ثانية! رجّع لمكانك", errNow: "فوراً", errEnd: "بعد الإيقاف", errModeNext: "الوضع الجديد بينطبق من جلسة التسميع الجاية.",
+    errNowHint: "الأخطاء بتظهر وقت ما تغلط.", errEndHint: "الأخطاء بتظهر كلها بعد ما توقف التسميع.",
+    listeningEnd: "عم يسمعك… بقلك أخطاءك بعد ما توقف",
     findTimeout: "تأخر تجهيز البحث. أوقفنا المحاولة؛ جرّب مرة ثانية.", findCancelled: "تم إلغاء البحث بالقراءة.",
     wrongReading: "تنبيه: ابتعدت القراءة عن المقطع المحدد. أبقينا التحديد بمكانه حتى لا نقفز إلى آية متشابهة.",
     startTimeout: "تأخر تشغيل محرك التسميع. أوقفنا المحاولة؛ تحقق من الاتصال أو أعد المحاولة.",
@@ -120,7 +123,10 @@ const STR = {
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     sensTitle: "Mistake detection speed", sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise", sensSaved: "Mistake detection speed saved and will apply to the next recitation session.", sensNext: "The new speed will apply after stopping and starting a new recitation session.",
-    micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…", findTimeout: "Search setup took too long. The attempt was stopped; please try again.",
+    micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the button to cancel)", findStopLbl: "Stop search", findPrep: "Preparing the engine…",
+    jumpMsg: "⚠ You jumped to another ayah! Go back to your place", errNow: "Instantly", errEnd: "After stop", errModeNext: "The new mode applies from the next recitation session.",
+    errNowHint: "Mistakes show up as soon as you make them.", errEndHint: "All mistakes are shown after you stop reciting.",
+    listeningEnd: "Listening… I'll show your mistakes when you stop", findTimeout: "Search setup took too long. The attempt was stopped; please try again.",
     wrongReading: "Notice: the recitation moved away from the selected passage. The highlight is held to avoid jumping to a similar ayah.",
     findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
     gSetSub: "Your account is ready. Set a password so you can also sign in without Google", skipPw: "Later",
@@ -631,6 +637,7 @@ function tone(freq, duration, offset = 0, volume = 0.2) {
     osc.type = "square";
     osc.frequency.setValueAtTime(freq, startAt);
     gain.gain.setValueAtTime(volume, startAt);
+    gain.gain.setValueAtTime(volume, startAt + duration * 0.7);   // نثبّت القوة أغلب المدة بدل ما تخفت فوراً
     gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
     osc.connect(gain).connect(audio.destination);
     osc.start(startAt);
@@ -638,15 +645,34 @@ function tone(freq, duration, offset = 0, volume = 0.2) {
     osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch {} };
   } catch { /* فشل الصوت لا يجوز أن يوقف التسميع */ }
 }
+// حركة لما القارئ ينتقل لآية غير الآية المطلوبة: اهتزاز للنص + إطار أحمر + شريط تنبيه
+let jumpTimer = null;
+function jumpEffect() {
+  const text = $("text");
+  text.classList.remove("shake");
+  document.body.classList.remove("jumpflash");
+  void text.offsetWidth;
+  text.classList.add("shake");
+  document.body.classList.add("jumpflash");
+  const banner = $("jumpBanner");
+  banner.hidden = false;
+  clearTimeout(jumpTimer);
+  jumpTimer = setTimeout(() => {
+    banner.hidden = true;
+    text.classList.remove("shake");
+    document.body.classList.remove("jumpflash");
+  }, 2600);
+}
 function alarm(kind = "normal") {
   if (kind === "wrong") {
     // صفارتان منخفضتان مختلفتان عن صفارة الخطأ العادي: تنبيه استمرار القراءة خارج الموضع.
-    tone(520, 0.16, 0, 0.2);
-    tone(360, 0.2, 0.23, 0.2);
-    try { navigator.vibrate?.([130, 70, 130]); } catch {}
+    tone(520, 0.25, 0, 0.9);
+    tone(360, 0.3, 0.28, 0.9);
+    tone(260, 0.35, 0.62, 0.9);
+    try { navigator.vibrate?.([200, 80, 200, 80, 200]); } catch {}
   } else {
-    tone(880, 0.22, 0, 0.2);
-    try { navigator.vibrate?.(250); } catch {}
+    tone(880, 0.35, 0, 0.85);
+    try { navigator.vibrate?.(300); } catch {}
   }
   document.body.classList.remove("flash");
   void document.body.offsetWidth;
@@ -729,29 +755,32 @@ async function resetEngine() {
   try { const instance = await old; instance?.dispose?.(); } catch {}
 }
 
-// تجهيز المحرك مسبقاً على أندرويد بعد ظهور الواجهة، كي لا ينتظر المستخدم أول ضغطة على المايك.
+// تجهيز المحرك مسبقاً (أندرويد + لابتوب) بعد ظهور الواجهة، كي لا ينتظر المستخدم أول ضغطة على المايك.
 // نؤجل التحميل حتى يصبح المتصفح خاملاً، ولا نبدأه إذا كان التطبيق بالخلفية.
 let engineWarmupScheduled = false;
 function scheduleEngineWarmup() {
-  if (engineWarmupScheduled || document.documentElement.classList.contains("locked") || !/Android/i.test(navigator.userAgent) || document.visibilityState !== "visible") return;
+  if (engineWarmupScheduled || document.documentElement.classList.contains("locked") || document.visibilityState !== "visible") return;
   engineWarmupScheduled = true;
   const warm = () => {
     if (document.visibilityState !== "visible") { engineWarmupScheduled = false; return; }
     loadEngine().catch(() => { engineWarmupScheduled = false; });
   };
-  if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 7000 });
-  else setTimeout(warm, 2500);
+  const desktop = /Electron/.test(navigator.userAgent);   // على اللابتوب نجهّز المحرك فوراً أول ما يفتح التطبيق
+  if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: desktop ? 1200 : 7000 });
+  else setTimeout(warm, desktop ? 300 : 2500);
 }
 
 
 /* ---------- البحث بالقراءة (المايك) ---------- */
 let finder = null;
+const setFindLabel = (on) => { const b = $("findBtn").querySelector("span"); if (b) b.textContent = t(on ? "findStopLbl" : "micFind"); };
 async function stopFind() {
   const f = finder;
   if (!f) return;
   finder = null;
   clearTimeout(f.timer);
   $("findBtn").classList.remove("on");
+  setFindLabel(false);
   try { await f.mic?.stop(); } catch {}
   try { f.session?.dispose(); } catch {}
   try { f.prepared?.release?.(); } catch {}
@@ -761,7 +790,7 @@ function followsForFind(previous, next) {
   if (previous.surah !== next.surah) return false;
   if (previous.ayah === next.ayah) {
     const d = next.word - previous.word;
-    return d >= 1 && d <= 3; // نسمح بفقد كلمة أو كلمتين فقط، لا بقفزة واسعة إلى موضع مشابه
+    return d >= 1 && d <= 5; // نسمح بفقد كم كلمة، لا بقفزة واسعة إلى موضع مشابه
   }
   if (next.ayah === previous.ayah + 1) {
     const prevAyah = ayahs[firstOfSurah[previous.surah] + previous.ayah - 1];
@@ -781,6 +810,7 @@ async function startFind() {
   stopPlay();
   const f = (finder = { prepared: null, mic: null, session: null, timer: null, hits: [] });
   $("findBtn").classList.add("on");
+  setFindLabel(true);
   const out = $("findMsg");
   out.hidden = false;
   out.textContent = t("findPrep");
@@ -794,7 +824,7 @@ async function startFind() {
     f.prepared = prepareMicrophone(); // استدعاء مباشر من ضغطة المستخدم لطلب الإذن بشكل صحيح
     const tilawa = await loadEngine();
     if (finder !== f) return;
-    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.62 }));
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.5 }));
     const go = (s) => {
       if (finder !== f) return;
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
@@ -810,18 +840,19 @@ async function startFind() {
     session.subscribe((e) => {
       if (finder !== f || e.type !== "position") return;
       const c = e.observed?.[0];
-      out.textContent = `${t("findListen")}  [${e.state}${c ? ` ${c.word.surah}:${c.word.ayah}` : ""}]`;
+      // رسالة واضحة: بنعرض أقرب تخمين عشان تعرف إنه عم يسمعك
+      out.textContent = c?.word && e.state === "locked" ? `${t("findListen")}  ${sname(c.word.surah)} ${num(c.word.ayah)}؟` : t("findListen");
       if (e.state !== "locked" || !c?.word) return;
-      if (Number.isFinite(c.confidence) && c.confidence < 0.62) return;
+      if (Number.isFinite(c.confidence) && c.confidence < 0.5) return;
       const prev = f.hits.at(-1)?.word;
       // قد يرسل المحرك الموضع نفسه عبر عدة إطارات صوتية؛ تجاهل التكرار بدلاً من تصفير التسلسل.
       if (prev && prev.surah === c.word.surah && prev.ayah === c.word.ayah && prev.word === c.word.word) return;
       if (!followsForFind(prev, c.word)) f.hits = [];
       f.hits.push({ word: c.word, start: c.span?.start || c.word });
       if (f.hits.length > 5) f.hits.shift();
-      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب أربعة مواضع متتابعة متماسكة.
-      if (f.hits.length >= 4) {
-        const last = f.hits.slice(-4);
+      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب ثلاثة مواضع متتابعة متماسكة.
+      if (f.hits.length >= 3) {
+        const last = f.hits.slice(-3);
         if (last.every((x, i) => i === 0 || followsForFind(last[i - 1].word, x.word))) {
           const first = last[0].start;
           go(first);
@@ -898,7 +929,9 @@ async function start() {
 }
 
 // سرعة التأكيد: كم نستنى قبل ما نحكم إنه غلط (بدل الانتظار للكلمة التالية)
-const SENS = { fast: { ms: 700, c: 0.4 }, mid: { ms: 1200, c: 0.5 }, slow: { ms: 2200, c: 0.6 } };
+const SENS = { fast: { ms: 250, c: 0.4 }, mid: { ms: 500, c: 0.5 }, slow: { ms: 1200, c: 0.6 } };
+// وضع عرض الأخطاء: now = فوراً وقت ما تغلط، end = كلها بعد ما توقف التسميع
+const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
 const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");
 const policyFor = () => ({ confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c });
 // ترتيب الكلمة داخل المصحف (للمقارنة بين المواقع)
@@ -940,6 +973,7 @@ function noteWrongPosition(me, word) {
   // لا نصدر صفارة القفز من تخمين واحد؛ يلزم استمرار متماسك لعدة كلمات.
   if (drift.count >= 3 && now - drift.startedAt >= 500 && now - drift.lastAlarmAt >= 3500) {
     alarm("wrong");
+    jumpEffect();
     drift.lastAlarmAt = now;
     setStatus(t("wrongReading"));
   }
@@ -952,7 +986,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     policyFor(),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0 };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
   session.subscribe((e) => {
     if (e.type === "position") {
@@ -1008,7 +1042,18 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     } else if (e.type === "checker") {
       if (!inSeg(e.location, seg, fromAyah)) return;
       const el = wordEl(e.location);
-      if (e.state === "suspected") {
+      // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
+      if (me.errMode === "end") {
+        me.log.set(e.id, { state: e.state, due: e.due === true, el });
+        return;
+      }
+      if (e.state === "suspected" && e.due) {
+        // حذف كلمة/مقطع: القارئ كمّل بعدها، فنعتبره خطأ فوراً بدل ما نستنى لآخر التسميع
+        if (!mistakes.has(e.id)) alarm(e.errorClass === "skipped_passage" ? "wrong" : "normal");
+        mistakes.set(e.id, el);
+        el?.classList.add("bad");
+        el?.classList.remove("warn");
+      } else if (e.state === "suspected") {
         const need = sens() === "fast" ? 0 : sens() === "mid" ? 0.6 : Infinity;
         if (!mistakes.has(e.id) && (e.confidence ?? 1) >= need) {
           alarm();
@@ -1044,8 +1089,23 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   if (run !== me) return me.mic.stop();
   lockRange();
   $("mic").classList.add("on");
-  setStatus(t("listening", num(mistakes.size)));
+  setStatus(me.errMode === "end" ? t("listeningEnd") : t("listening", num(mistakes.size)));
   navigator.wakeLock?.request("screen").then((l) => { me.lock = l; }, () => {});
+}
+
+// وضع "بعد الإيقاف": بنعرض كل الأخطاء المؤكدة دفعة وحدة، وبننزل لأول خطأ
+function flushDeferred(me) {
+  if (me.errMode !== "end" || !me.log?.size) return;
+  let first = null;
+  for (const [id, x] of me.log) {
+    if (!(x.state === "confirmed" || (x.state === "suspected" && x.due))) continue;
+    me.mistakes.set(id, x.el);
+    x.el?.classList.add("bad");
+    x.el?.classList.remove("warn");
+    if (x.el && (!first || first.compareDocumentPosition(x.el) & Node.DOCUMENT_POSITION_PRECEDING)) first = x.el;
+  }
+  me.log.clear();
+  first?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 async function finish(me = run, completed = false) {
@@ -1059,6 +1119,8 @@ async function finish(me = run, completed = false) {
   try {
     try { await me.lock?.release?.(); } catch {}
     try { await me.mic?.stop?.(); } catch {}
+    if (me.errMode === "end") await new Promise((r) => setTimeout(r, 300));   // نستنى آخر قرارات المحرك قبل ما نعرض الأخطاء
+    try { flushDeferred(me); } catch {}
     try { me.session?.dispose?.(); } catch {}
     if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
     if (completed && me.index + 1 < segments.length) {
@@ -1455,6 +1517,11 @@ function buildSegs() {
     store.set("sens", v);
     buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
     setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
+  seg($("segErr"), [["now", t("errNow")], ["end", t("errEnd")]], errMode(), (v) => {
+    store.set("errmode", v);
+    buildSegs();
+    setStatus(run ? t("errModeNext") : t(v === "now" ? "errNowHint" : "errEndHint"));
   });
   seg($("segLang"), [["ar", "العربية"], ["en", "English"]], lang, (v) => { lang = v; store.set("lang", v); applyLang(); });
   seg($("segTheme"), [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]],

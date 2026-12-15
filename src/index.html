@@ -57,8 +57,9 @@
     </div>
   </section>
   <button id="resume" class="resume" hidden></button>
-  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"><button id="findBtn" class="find" type="button" data-t="micFind" aria-label="بحث بالقراءة"><svg><use href="#i-mic"/></svg></button></label>
+  <div class="findwrap"><button id="findBtn" class="findbig" type="button" aria-label="بحث بالقراءة"><svg><use href="#i-mic"/></svg><span data-i="micFind"></span></button></div>
   <p id="findMsg" class="findmsg" hidden></p>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"></label>
   <nav id="tabs" class="seg">
     <button data-tab="surahs" class="on" data-i="surahs"></button>
     <button data-tab="juz" data-i="juz"></button>
@@ -271,9 +272,12 @@
   </div>
 </div>
 
+<div id="jumpBanner" role="alert" data-i="jumpMsg" hidden></div>
+
 <footer id="bar" hidden>
   <div class="bar-top">
     <select id="reciter" class="reciter" aria-label="reciter"></select>
+    <nav id="segErr" class="seg mini" aria-label="mistakes"></nav>
   </div>
   <div id="status"></div>
   <div class="bar-main">
