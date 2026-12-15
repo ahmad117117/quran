@@ -42,7 +42,7 @@ await build({
     __TIER__: JSON.stringify(tierName),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
     __SITE__: JSON.stringify((process.env.SITE_URL || "").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
-    __DL_BASE__: JSON.stringify((process.env.DL_BASE || "").replace(/\/+$/, "")),   // رابط موقعك على Render اللي منه التحديث
+    __DL_BASE__: JSON.stringify((process.env.DL_BASE || "https://rattil-alagha.onrender.com").replace(/\/+$/, "")),
     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
   },
 });
