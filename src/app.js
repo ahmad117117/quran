@@ -847,7 +847,7 @@ async function startFind() {
     f.prepared = prepareMicrophone(); // استدعاء مباشر من ضغطة المستخدم لطلب الإذن بشكل صحيح
     const tilawa = await loadEngine();
     if (finder !== f) return;
-    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.5 }));
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 800 }, minConfidence: 0.45 }));
     const go = (s) => {
       if (finder !== f) return;
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
@@ -866,16 +866,19 @@ async function startFind() {
       // رسالة واضحة: بنعرض أقرب تخمين عشان تعرف إنه عم يسمعك
       out.textContent = c?.word && e.state === "locked" ? `${t("findListen")}  ${sname(c.word.surah)} ${num(c.word.ayah)}؟` : t("findListen");
       if (e.state !== "locked" || !c?.word) return;
-      if (Number.isFinite(c.confidence) && c.confidence < 0.5) return;
+      if (Number.isFinite(c.confidence) && c.confidence < 0.45) return;
       const prev = f.hits.at(-1)?.word;
       // قد يرسل المحرك الموضع نفسه عبر عدة إطارات صوتية؛ تجاهل التكرار بدلاً من تصفير التسلسل.
       if (prev && prev.surah === c.word.surah && prev.ayah === c.word.ayah && prev.word === c.word.word) return;
       if (!followsForFind(prev, c.word)) f.hits = [];
       f.hits.push({ word: c.word, start: c.span?.start || c.word });
       if (f.hits.length > 5) f.hits.shift();
-      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب ثلاثة مواضع متتابعة متماسكة.
-      if (f.hits.length >= 3) {
-        const last = f.hits.slice(-3);
+      // لا ننتقل اعتماداً على تخمين منفرد؛ نطلب مواضع متتابعة متماسكة: ثلاثة عادةً،
+      // واثنان فقط إذا كانت الآية قصيرة (مثل "عمّ يتساءلون" كلمتان) وإلا ما كانت لتتحقق أبداً.
+      const ayahLen = ayahs[firstOfSurah[c.word.surah] + c.word.ayah - 1]?.words.length || 3;
+      const need = Math.min(3, Math.max(2, ayahLen));
+      if (f.hits.length >= need) {
+        const last = f.hits.slice(-need);
         if (last.every((x, i) => i === 0 || followsForFind(last[i - 1].word, x.word))) {
           const first = last[0].start;
           go(first);
