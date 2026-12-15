@@ -339,7 +339,7 @@ function applyLang() {
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   $("lang").textContent = t("lang");
-  document.title = lang === "ar" ? "رتل مع الاغا | تحميل التطبيق" : "رتل مع الاغا | Download";
+  document.title = lang === "ar" ? "رتّل مع الآغا | تطبيق تسميع القرآن الكريم ومراجعة التلاوة" : "Rattil Al-Agha | Quran Recitation Practice";
   paintDownloads();
   demo.paintStatus();
 }
