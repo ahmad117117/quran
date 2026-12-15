@@ -32,6 +32,12 @@ app.whenReady().then(() => {
   win.webContents.on("will-navigate", (event, url) => {
     if (!mine(url)) event.preventDefault();
   });
+  // منع فتح أدوات المطوّر (F12 / Ctrl+Shift+I أو J أو C) حتى ما يكون فحص الكود والطلبات سهل من واجهة التطبيق
+  win.webContents.on("before-input-event", (event, input) => {
+    const k = (input.key || "").toLowerCase();
+    if (k === "f12" || ((input.control || input.meta) && input.shift && ["i", "j", "c"].includes(k))) event.preventDefault();
+  });
+  win.webContents.on("devtools-opened", () => win.webContents.closeDevTools());
   win.loadURL("app://quran/index.html");
 });
 

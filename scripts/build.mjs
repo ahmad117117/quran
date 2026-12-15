@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile, copyFile, rm, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
+import JavaScriptObfuscator from "javascript-obfuscator";
 import { PageList, SurahList, JuzList } from "quran-meta/hafs";
 import { MODEL_REGISTRY } from "@tilawa/core";
 
@@ -35,10 +36,10 @@ await copyFile("src/index.html", "www/index.html");
 await copyFile("src/style.css", "www/style.css");
 await copyFile("src/logo.png", "www/logo.png");
 
-await build({
-  entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
+const bundled = await build({
+  entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true, write: false,
   plugins: [{ name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } }],
-  outfile: "www/app.js", define: {
+  define: {
     __TIER__: JSON.stringify(tierName),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
     __SITE__: JSON.stringify((process.env.SITE_URL || "").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
@@ -46,6 +47,14 @@ await build({
     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
   },
 });
+// تعتيم خفيف فوق التصغير: يرفع صعوبة قراءة المنطق (مثلاً شروط صلاحية الأدمن) بدون ما يبطّئ المحرك،
+// فما منستعمل control-flow flattening (بتزيد الحمل على كود بيشتغل كل إطار صوت).
+const obfuscated = JavaScriptObfuscator.obfuscate(bundled.outputFiles[0].text, {
+  compact: true, controlFlowFlattening: false, deadCodeInjection: false,
+  stringArray: true, stringArrayThreshold: 0.75, stringArrayEncoding: ["base64"],
+  identifierNamesGenerator: "mangled", renameGlobals: false, selfDefending: false,
+}).getObfuscatedCode();
+await writeFile("www/app.js", obfuscated);
 
 if (!noModel) {
   const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);

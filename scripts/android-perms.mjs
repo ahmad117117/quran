@@ -38,3 +38,12 @@ const ver = JSON.parse(await readFile("package.json", "utf8")).version;
 g = g.replace(/versionCode\s+\d+/, `versionCode ${code}`).replace(/versionName\s+"[^"]*"/, `versionName "${ver}"`);
 await writeFile(gradleFile, g);
 console.log(`versionCode=${code} versionName=${ver} ✔`);
+
+// تصغير/تعتيم كود جافا الخاص بـ Capacitor نفسه (R8) — ملفات الواجهة (www) معتّمة مسبقاً بخطوة بناء منفصلة
+if (/minifyEnabled\s+false/.test(g)) {
+  g = g.replace(/minifyEnabled\s+false/, "minifyEnabled true\n            shrinkResources true");
+  await writeFile(gradleFile, g);
+  console.log("minifyEnabled/shrinkResources ✔");
+} else {
+  console.log("⚠ ما لقيت minifyEnabled false بـ build.gradle (تغيّر قالب Capacitor)، تجاهلت هالخطوة بأمان.");
+}

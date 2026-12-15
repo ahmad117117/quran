@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
 
     const authClient = createClient(URL, ANON, { auth: { persistSession: false } });
     const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
-    if (identityError || !identity.user?.email || !ADMINS.has(identity.user.email.toLowerCase())) {
+    if (identityError || !identity.user?.email || !identity.user.email_confirmed_at || !ADMINS.has(identity.user.email.toLowerCase())) {
       return reply({ error: "forbidden" }, 403, origin);
     }
 

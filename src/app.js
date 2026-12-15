@@ -60,7 +60,6 @@ const STR = {
     wrongReading: "تنبيه: ابتعدت القراءة عن المقطع المحدد. أبقينا التحديد بمكانه حتى لا نقفز إلى آية متشابهة.",
     startTimeout: "تأخر تشغيل محرك التسميع. أوقفنا المحاولة؛ تحقق من الاتصال أو أعد المحاولة.",
     startCancelled: "تم إلغاء تجهيز التسميع.",
-    noiseStop: "⚠ أوقفنا التسميع تلقائياً: في صوت أو ضجيج بالخلفية عم يعطي أخطاء متكررة. ابعد عن الضجيج وجرّب من جديد.", stopping: "جاري الإيقاف…",
     findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
     gSetSub: "حسابك جاهز. عيّن كلمة سر لتقدر تدخل فيها كمان بدون جوجل", skipPw: "لاحقاً",
     fontColor: "لون الخط", fontColorReset: "الافتراضي", allahRed: "اسم الجلالة بالأحمر", allahRedHint: "يلوّن «الله» وما التصق به مثل «والله» و«بالله» بلون أحمر غامق",
@@ -147,7 +146,6 @@ const STR = {
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
     startTimeout: "Recitation setup took too long. Please check your connection and try again.",
-    noiseStop: "⚠ Recitation stopped automatically: background sound kept triggering repeated mistakes. Move away from the noise and try again.", stopping: "Stopping…",
     startCancelled: "Recitation setup cancelled.", findCancelled: "Recitation search cancelled.",
     micDenied: "Please allow the app to use the microphone", err: (m) => `Error: ${m}`,
     doneMistakes: (n) => `Done. Mistakes: ${n} (in red)`, doneClean: "Done. No confirmed mistakes 👍",
@@ -665,28 +663,7 @@ function jumpEffect() {
     document.body.classList.remove("jumpflash");
   }, 2600);
 }
-// حماية من حلقة الصفارة: الصفارة بتنلقط من المايك فبتتحسب كأنها غلط جديد فبتزمّر مرة ثانية وهكذا.
-// لذلك: (1) ما بنزمّر قبل ما تخلص الصفارة السابقة + مهلة قصيرة، (2) إذا زمّرنا كتير بوقت قصير بنوقف التسميع.
-let nextAlarmAt = 0;
-let recentAlarms = [];
-const ALARM_GAP_MS = 1800;
-const NOISE_LIMIT = { count: 6, windowMs: 15000 };
 function alarm(kind = "normal") {
-  if (!run) return;   // بعد الإيقاف ما في صفارة أبداً
-  // زمّور الانتقال لآية ثانية ("wrong") مستثنى تماماً: لا تأخير ولا عدّ ولا إيقاف. له حدّه الخاص (كل 3.5 ثانية) بمكانه.
-  if (kind !== "wrong") {
-    const now = performance.now();
-    if (now < nextAlarmAt) return;
-    nextAlarmAt = now + ALARM_GAP_MS;
-    recentAlarms = recentAlarms.filter((x) => now - x < NOISE_LIMIT.windowMs);
-    recentAlarms.push(now);
-    if (recentAlarms.length > NOISE_LIMIT.count) {
-      recentAlarms = [];
-      const me = run;
-      setTimeout(() => { if (run === me) void finish(me, false, "noise"); }, 0);
-      return;
-    }
-  }
   if (kind === "wrong") {
     // صفارتان منخفضتان مختلفتان عن صفارة الخطأ العادي: تنبيه استمرار القراءة خارج الموضع.
     tone(520, 0.25, 0, 0.9);
@@ -847,7 +824,7 @@ async function startFind() {
     f.prepared = prepareMicrophone(); // استدعاء مباشر من ضغطة المستخدم لطلب الإذن بشكل صحيح
     const tilawa = await loadEngine();
     if (finder !== f) return;
-    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 800 }, minConfidence: 0.45 }));
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.5 }));
     const go = (s) => {
       if (finder !== f) return;
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
@@ -866,19 +843,16 @@ async function startFind() {
       // رسالة واضحة: بنعرض أقرب تخمين عشان تعرف إنه عم يسمعك
       out.textContent = c?.word && e.state === "locked" ? `${t("findListen")}  ${sname(c.word.surah)} ${num(c.word.ayah)}؟` : t("findListen");
       if (e.state !== "locked" || !c?.word) return;
-      if (Number.isFinite(c.confidence) && c.confidence < 0.45) return;
+      if (Number.isFinite(c.confidence) && c.confidence < 0.5) return;
       const prev = f.hits.at(-1)?.word;
       // قد يرسل المحرك الموضع نفسه عبر عدة إطارات صوتية؛ تجاهل التكرار بدلاً من تصفير التسلسل.
       if (prev && prev.surah === c.word.surah && prev.ayah === c.word.ayah && prev.word === c.word.word) return;
       if (!followsForFind(prev, c.word)) f.hits = [];
       f.hits.push({ word: c.word, start: c.span?.start || c.word });
       if (f.hits.length > 5) f.hits.shift();
-      // لا ننتقل اعتماداً على تخمين منفرد؛ نطلب مواضع متتابعة متماسكة: ثلاثة عادةً،
-      // واثنان فقط إذا كانت الآية قصيرة (مثل "عمّ يتساءلون" كلمتان) وإلا ما كانت لتتحقق أبداً.
-      const ayahLen = ayahs[firstOfSurah[c.word.surah] + c.word.ayah - 1]?.words.length || 3;
-      const need = Math.min(3, Math.max(2, ayahLen));
-      if (f.hits.length >= need) {
-        const last = f.hits.slice(-need);
+      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب ثلاثة مواضع متتابعة متماسكة.
+      if (f.hits.length >= 3) {
+        const last = f.hits.slice(-3);
         if (last.every((x, i) => i === 0 || followsForFind(last[i - 1].word, x.word))) {
           const first = last[0].start;
           go(first);
@@ -1015,7 +989,6 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
   session.subscribe((e) => {
-    if (run !== me) return;   // بعد الإيقاف نتجاهل أي حدث متأخر من المحرك (لا صفارة ولا تلوين)
     if (e.type === "position") {
       const c = e.observed?.[0];
       const w = c?.word;
@@ -1117,7 +1090,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   lockRange();
   $("mic").classList.add("on");
   setStatus(me.errMode === "end" ? t("listeningEnd") : t("listening", num(mistakes.size)));
-  navigator.wakeLock?.request("screen").then((l) => { if (run === me) me.lock = l; else { try { l.release?.(); } catch {} } }, () => {});
+  navigator.wakeLock?.request("screen").then((l) => { me.lock = l; }, () => {});
 }
 
 // وضع "بعد الإيقاف": بنعرض كل الأخطاء المؤكدة دفعة وحدة، وبننزل لأول خطأ
@@ -1135,23 +1108,17 @@ function flushDeferred(me) {
   first?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
-// ينتظر الوعد بحد أقصى؛ حتى لو علّق إيقاف المايك ما يعلق التطبيق كله
-const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
-
-async function finish(me = run, completed = false, reason = "") {
+async function finish(me = run, completed = false) {
   if (!me || run !== me || finishing) return;
   // اقفل بدء جلسة ثانية طوال تحرير المايك أو الانتقال بين السور.
   finishing = true;
-  run = null;   // من هون ولقدام كل أحداث المحرك بتنتجاهل
+  run = null;
   clearTimeout(me.timer);
-  clearTimeout(jumpTimer);
   $("mic").classList.add("on");
-  setStatus(t("stopping"));
   lockRange();
   try {
-    try { me.lock?.release?.(); } catch {}
-    // أوقف المايك (بحد أقصى 4 ثواني)، وبعدها تخلّص من الجلسة حتى لو فشل الإيقاف
-    await withTimeout(me.mic?.stop?.(), 4000);
+    try { await me.lock?.release?.(); } catch {}
+    try { await me.mic?.stop?.(); } catch {}
     if (me.errMode === "end") await new Promise((r) => setTimeout(r, 300));   // نستنى آخر قرارات المحرك قبل ما نعرض الأخطاء
     try { flushDeferred(me); } catch {}
     try { me.session?.dispose?.(); } catch {}
@@ -1164,12 +1131,9 @@ async function finish(me = run, completed = false, reason = "") {
         return;
       } catch (e) { setStatus(t("err", e?.message || e)); }
     }
-    if (reason === "noise") setStatus(t("noiseStop"));
-    else setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
+    setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
   } finally {
     finishing = false;
-    nextAlarmAt = 0;
-    recentAlarms = [];
     if (!run) $("mic").classList.remove("on");
     lockRange();
   }
@@ -1589,10 +1553,7 @@ function go(delta) {
   const n = Math.min(max, Math.max(1, view.n + delta));
   location.replace(`#/${view.type}/${n}`);
 }
-$("mic").onclick = () => {
-  if (finishing) return setStatus(t("stopping"));   // ضغطات متكررة أثناء الإيقاف ما بتعمل شي
-  return run ? finish() : pendingStart ? pendingStart.cancel() : start();
-};
+$("mic").onclick = () => (run ? finish() : pendingStart ? pendingStart.cancel() : start());
 $("findBtn").onclick = startFind;
 $("waqfBtn").onclick = () => { location.hash = "#/waqf"; };
 $("play").onclick = togglePlay;
