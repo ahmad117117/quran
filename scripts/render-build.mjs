@@ -1,7 +1,7 @@
 // بيشتغل على Render (Build Command: node scripts/render-build.mjs). بيجهّز مجلد public/:
 // آخر apk/exe من GitHub Releases (المستودع خاص، فبنستعمل GH_TOKEN) + android.json/windows.json
 // + صفحة التحميل + robots.txt + sitemap.xml. Render بيخدّم المجلد، فالتحميل ما بيمرّ على GitHub.
-import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdir, writeFile, readFile, rm, copyFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -37,6 +37,7 @@ for (const [platform, re] of [["android", /\.apk$/i], ["windows", /\.exe$/i]]) {
 
 const page = (await readFile("docs/index.html", "utf8")).replaceAll("__DL_BASE__", SITE).replaceAll("__SITE_URL__", SITE + "/");
 await writeFile("public/index.html", page);
+await copyFile("docs/google3755f8517da00a39.html", "public/google3755f8517da00a39.html");
 await writeFile("public/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc></url></urlset>\n`);
 console.log("public جاهز ✔ (إصدار", build + ")");
