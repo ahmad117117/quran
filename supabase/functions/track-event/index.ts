@@ -1,45 +1,65 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ALLOWED_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
-const cors = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN || "null",
-  "Access-Control-Allow-Headers": "apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-function reply(data: unknown, status = 200) {
+const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
+const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
+function corsHeaders(origin: string) {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "null",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+function reply(data: unknown, status = 200, origin = "null") {
   return new Response(JSON.stringify(data), {
-    status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    status, headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
 Deno.serve(async (req) => {
-  const origin = (req.headers.get("origin") || "").replace(/\/$/, "");
-  if (!ALLOWED_ORIGIN || origin !== ALLOWED_ORIGIN) return reply({ error: "origin_not_allowed" }, 403);
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  const origin = (req.headers.get("origin") || "null").replace(/\/$/, "");
+  if (!ALLOWED_ORIGINS.has(origin)) return reply({ error: "origin_not_allowed" }, 403, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { status: 200, headers: corsHeaders(origin) });
+  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405, origin);
 
   try {
     const body = await req.json();
+    const scope = body?.scope || "site";
     const event_type = body?.event_type;
     const platform = body?.platform;
     const version = String(body?.version || "unknown").slice(0, 40);
-    const visitor_key = String(body?.visitor_key || "");
-    if (!["page_view", "download_click"].includes(event_type) ||
-        !["android", "windows", "other"].includes(platform) ||
-        !/^[a-f0-9-]{20,80}$/i.test(visitor_key)) {
-      return reply({ error: "invalid_event" }, 400);
-    }
     const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
-    const { error } = await db.from("site_events").insert({
-      event_type, platform, version, visitor_key,
-    });
-    // تكرار زيارة نفس المتصفح في اليوم نفسه يُهمل بواسطة الفهرس الفريد.
-    if (error && error.code !== "23505") return reply({ error: "event_not_saved" }, 500);
-    return reply({ ok: true });
+
+    if (scope === "app") {
+      const allowedEvents = ["app_open", "login_success", "logout", "app_exit", "app_background"];
+      if (!allowedEvents.includes(event_type) || !["android", "windows", "other"].includes(platform)) {
+        return reply({ error: "invalid_event" }, 400, origin);
+      }
+      const auth = req.headers.get("Authorization") || "";
+      const jwt = auth.replace(/^Bearer\s+/i, "");
+      if (!jwt) return reply({ error: "unauthorized" }, 401, origin);
+      const authClient = createClient(URL, ANON, { auth: { persistSession: false } });
+      const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
+      if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
+      const { error } = await db.from("app_events").insert({
+        user_id: identity.user.id, event_type, platform, version,
+      });
+      if (error) return reply({ error: "event_not_saved" }, 500, origin);
+      return reply({ ok: true }, 200, origin);
+    }
+
+    const visitor_key = String(body?.visitor_key || "");
+    if (scope !== "site" || !["page_view", "download_click"].includes(event_type) ||
+        !["android", "windows", "other"].includes(platform) || !/^[a-f0-9-]{20,80}$/i.test(visitor_key)) {
+      return reply({ error: "invalid_event" }, 400, origin);
+    }
+    const { error } = await db.from("site_events").insert({ event_type, platform, version, visitor_key });
+    if (error && error.code !== "23505") return reply({ error: "event_not_saved" }, 500, origin);
+    return reply({ ok: true }, 200, origin);
   } catch {
-    return reply({ error: "bad_request" }, 400);
+    return reply({ error: "bad_request" }, 400, origin);
   }
 });

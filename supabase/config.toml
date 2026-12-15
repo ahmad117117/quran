@@ -1,3 +1,6 @@
+[functions.admin-api]
+verify_jwt = false
+
 project_id = "rqfuaocvbvvmvfevegbp"
 
 [functions.track-event]

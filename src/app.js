@@ -1,6 +1,7 @@
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
 import * as A from "./auth.js";
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -260,14 +261,207 @@ function renderHome() {
   }
 }
 
+/* ---------- لوحة الإدارة داخل التطبيق ---------- */
+const ADMIN_EMAILS = new Set(["shrktalagha1@gmail.com", "ahmad117ndnd@gmail.com"]);
+let adminPage = 1;
+let adminRequestSeq = 0;
+const isAdminAccount = () => ADMIN_EMAILS.has(String(A.user()?.email || "").toLowerCase());
+const adminMsg = (message = "", kind = "") => {
+  const el = $("adminMessage");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle("error", kind === "error");
+  el.classList.toggle("ok", kind === "ok");
+};
+const adminDate = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString(lang === "ar" ? "ar" : "en");
+};
+async function adminRequest(path = "", options = {}) {
+  if (!isAdminAccount()) throw new Error("هذا الحساب غير مخوّل للوصول إلى لوحة الإدارة.");
+  const accessToken = await A.token();
+  if (!accessToken) throw new Error("انتهت جلسة الدخول. سجّل الدخول من جديد.");
+  const response = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/admin-api${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const messages = {
+      origin_not_allowed: "مصدر التطبيق غير مسموح في إعدادات وظيفة الإدارة. حدّث وظائف Supabase أولاً.",
+      forbidden: "هذا الحساب غير مخوّل من الخادم.",
+      unauthorized: "انتهت جلسة الدخول. سجّل الدخول من جديد.",
+      users_unavailable: "تعذر قراءة حسابات Supabase Auth.",
+      stats_unavailable: "تعذر قراءة إحصائيات الاستخدام. تحقق من ترحيل قاعدة البيانات.",
+      app_stats_unavailable: "جدول أحداث التطبيق غير مهيأ بعد. نفّذ ترحيل app analytics وانشر وظائف Supabase.",
+      admin_account_protected: "لا يمكن تعطيل حساب إداري.",
+    };
+    throw new Error(messages[data.error] || `تعذر تنفيذ الطلب (${response.status}).`);
+  }
+  return data;
+}
+function addAdminStat(target, label, value) {
+  const card = document.createElement("div");
+  card.className = "admin-stat";
+  const number = document.createElement("b");
+  number.textContent = Number(value || 0).toLocaleString(lang === "ar" ? "ar" : "en");
+  const caption = document.createElement("span");
+  caption.textContent = label;
+  card.append(number, caption);
+  target.append(card);
+}
+function sumAdminStats(rows, type) {
+  return (rows || []).filter((x) => x.event_type === type).reduce((n, x) => n + Number(x.total || 0), 0);
+}
+async function loadAdminData() {
+  if (!isAdminAccount()) { location.hash = ""; return; }
+  const seq = ++adminRequestSeq;
+  const refresh = $("adminRefresh");
+  if (refresh) refresh.disabled = true;
+  adminMsg("جارٍ تحميل الإحصائيات والحسابات…");
+  try {
+    const data = await adminRequest(`?page=${adminPage}`);
+    if (seq !== adminRequestSeq || screen !== "admin") return;
+
+    const account = data.account_stats || {};
+    const accountBox = $("adminStats");
+    accountBox.replaceChildren();
+    addAdminStat(accountBox, "إجمالي الحسابات المسجلة", account.total);
+    addAdminStat(accountBox, "الحسابات المفعّلة", account.active);
+    addAdminStat(accountBox, "الحسابات المعطّلة", account.disabled);
+    addAdminStat(accountBox, "حسابات سُجّلت آخر 30 يوماً", account.registered_30d);
+    addAdminStat(accountBox, "حسابات دخلت آخر 30 يوماً", account.signed_in_30d);
+
+    const appStats = data.app_stats || [];
+    const appSummary = data.app_summary || [];
+    const eventSummary = (type) => appSummary.find((x) => x.event_type === type) || { total: 0, unique_users: 0 };
+    const appBox = $("adminAppStats");
+    appBox.replaceChildren();
+    addAdminStat(appBox, "مرات فتح التطبيق", eventSummary("app_open").total);
+    addAdminStat(appBox, "حسابات فتحت التطبيق", eventSummary("app_open").unique_users);
+    addAdminStat(appBox, "مرات الدخول الناجح", eventSummary("login_success").total);
+    addAdminStat(appBox, "حسابات سجلت دخولاً", eventSummary("login_success").unique_users);
+    addAdminStat(appBox, "مرات تسجيل الخروج", eventSummary("logout").total);
+    addAdminStat(appBox, "حسابات سجلت خروجاً", eventSummary("logout").unique_users);
+    addAdminStat(appBox, "إغلاقات التطبيق المسجّلة", eventSummary("app_exit").total);
+    addAdminStat(appBox, "حسابات أغلقت التطبيق", eventSummary("app_exit").unique_users);
+    addAdminStat(appBox, "مرات الانتقال للخلفية", sumAdminStats(appStats, "app_background"));
+
+    const siteStats = data.stats || [];
+    const siteBox = $("adminSiteStats");
+    siteBox.replaceChildren();
+    addAdminStat(siteBox, "زيارات الموقع المسجّلة", sumAdminStats(siteStats, "page_view"));
+    addAdminStat(siteBox, "نقرات بدء التنزيل", sumAdminStats(siteStats, "download_click"));
+    const byVersion = $("adminDownloadsByVersion");
+    byVersion.replaceChildren();
+    const downloadRows = siteStats.filter((x) => x.event_type === "download_click");
+    if (!downloadRows.length) {
+      const empty = document.createElement("span");
+      empty.textContent = "لا توجد نقرات تنزيل مسجّلة بعد نشر التتبع.";
+      byVersion.append(empty);
+    } else {
+      for (const item of downloadRows) {
+        const line = document.createElement("span");
+        line.textContent = `${item.platform} · ${item.version}: ${Number(item.total || 0).toLocaleString(lang === "ar" ? "ar" : "en")}`;
+        byVersion.append(line);
+      }
+    }
+
+    const body = $("adminUsers");
+    body.replaceChildren();
+    for (const u of data.users || []) {
+      const row = document.createElement("tr");
+      const cells = [u.email || "—", adminDate(u.created_at), adminDate(u.last_sign_in_at), u.disabled ? "معطّل" : "نشط", u.confirmed ? "مؤكّد" : "غير مؤكّد"];
+      for (const value of cells) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      const actions = document.createElement("td");
+      actions.className = "actions";
+      const statusButton = document.createElement("button");
+      const disabled = !!u.disabled;
+      statusButton.textContent = disabled ? "إعادة التفعيل" : "تعطيل";
+      statusButton.className = disabled ? "primary" : "danger";
+      statusButton.disabled = !!u.is_admin;
+      statusButton.title = u.is_admin ? "حساب إداري محمي" : "";
+      statusButton.addEventListener("click", async () => {
+        statusButton.disabled = true;
+        try {
+          await adminRequest("", { method: "POST", body: JSON.stringify({ action: "set_user_status", user_id: u.id, status: disabled ? "active" : "disabled" }) });
+          await loadAdminData();
+        } catch (e) { adminMsg(e.message, "error"); statusButton.disabled = false; }
+      });
+      const resetButton = document.createElement("button");
+      resetButton.textContent = "رابط إعادة كلمة المرور";
+      resetButton.addEventListener("click", async () => {
+        resetButton.disabled = true;
+        try {
+          await adminRequest("", { method: "POST", body: JSON.stringify({ action: "send_password_reset", user_id: u.id }) });
+          adminMsg("إذا كان البريد صالحاً، أُرسل رابط إعادة تعيين كلمة المرور.", "ok");
+        } catch (e) { adminMsg(e.message, "error"); }
+        finally { resetButton.disabled = false; }
+      });
+      actions.append(statusButton, resetButton);
+      row.append(actions);
+      body.append(row);
+    }
+    $("adminPage").textContent = `الصفحة ${data.page} · ${Number(account.total || 0).toLocaleString(lang === "ar" ? "ar" : "en")} حساب`;
+    $("adminPrev").disabled = adminPage <= 1;
+    $("adminNext").disabled = (data.users || []).length < (data.perPage || 100);
+    adminMsg("تم تحديث البيانات.", "ok");
+  } catch (error) {
+    if (seq === adminRequestSeq) adminMsg(error.message || "تعذر تحميل لوحة الإدارة.", "error");
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+$("adminRefresh").addEventListener("click", () => { void loadAdminData(); });
+$("adminPrev").addEventListener("click", () => { adminPage = Math.max(1, adminPage - 1); void loadAdminData(); });
+$("adminNext").addEventListener("click", () => { adminPage++; void loadAdminData(); });
+
+/* تسجيل أحداث استخدام التطبيق: الخادم يستخرج user_id من JWT ولا يثق بمعرّف يرسله العميل. */
+let appOpenRecorded = false;
+function appPlatform() {
+  if (/Android/i.test(navigator.userAgent)) return "android";
+  if (/Windows|Electron/i.test(navigator.userAgent)) return "windows";
+  return "other";
+}
+async function trackAppEvent(event_type, tokenOverride = null) {
+  if (!A.user() || !SUPABASE_URL || !SUPABASE_KEY) return;
+  try {
+    const accessToken = tokenOverride || await A.token();
+    if (!accessToken) return;
+    await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      keepalive: true,
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "app", event_type, platform: appPlatform(), version: `${__VERSION__} (${__BUILD__})` }),
+    });
+  } catch { /* لا نوقف التطبيق بسبب فشل تسجيل إحصائية */ }
+}
+function recordAppOpen() {
+  if (appOpenRecorded) return;
+  appOpenRecorded = true;
+  void trackAppEvent("app_open");
+}
+
 /* ---------- التنقل بين الشاشات ---------- */
 function route() {
   const h = location.hash;
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : "home";
-  for (const s of ["home", "downloads", "settings", "waqf", "reader"]) $(s).hidden = s !== screen;
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/admin" ? "admin" : "home";
+  if (screen === "admin" && !isAdminAccount()) { location.hash = ""; screen = "home"; view = null; }
+  for (const s of ["home", "downloads", "settings", "waqf", "reader", "admin"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -275,13 +469,14 @@ function route() {
   $("menuBtn").hidden = reading;
   document.body.classList.remove("menu");
   document.querySelectorAll("#drawer [data-go]").forEach((b) =>
-    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : "")));
+    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : screen === "admin" ? "#/admin" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : t("app");
+  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "admin" ? "لوحة الإدارة" : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
   else if (screen === "waqf") renderWaqf();
+  else if (screen === "admin") void loadAdminData();
 }
 
 const WAQF = [["wm", "م", "\u06D8"], ["wl", "لا", "\u06D9"], ["wj", "ج", "\u06DA"], ["ws", "صلى", "\u06D6"], ["wq", "قلى", "\u06D7"], ["wt", "∴", "\u06DB"], ["wk", "س", "\u06DC"], ["wsj", "۩", ""]];
@@ -1407,6 +1602,8 @@ function renderAcct() {
   $("acctNameShow").textContent = name;
   $("acctEmail").textContent = on ? u.email || "" : "";
   $("pwCur").hidden = !A.hasPassword(u);
+  $("adminNav").hidden = !isAdminAccount();
+  if (!isAdminAccount() && location.hash === "#/admin") location.hash = "";
 }
 function renderAuth() { showStep(step, purpose); renderAcct(); }
 
@@ -1414,6 +1611,8 @@ function afterGoogle() {    // أول مرة بجوجل بدون كلمة سر: 
   if (!A.hasPassword()) { $("sName").value = A.displayName(); showStep("set", "google"); } else unlock();
 }
 function unlock() {
+  void trackAppEvent("login_success");
+  recordAppOpen();
   const remember = $("authRemember").checked;
   store.set("sess", remember ? "1" : "");
   store.set("lastEmail", A.user()?.email || "");
@@ -1424,6 +1623,8 @@ function unlock() {
   scheduleEngineWarmup();
 }
 function logout() {
+  const logoutToken = A.session()?.access_token || null;
+  if (logoutToken) void trackAppEvent("logout", logoutToken);
   A.signOut();
   store.set("sess", "");
   document.body.classList.remove("menu");
@@ -1517,6 +1718,7 @@ function initAuth(redirected) {
   if (store.get("sess") === "1" && A.session()) {
     document.documentElement.classList.remove("locked");
     renderAcct();
+    recordAppOpen();
     A.token().catch(logout);   // يجدّد الجلسة بالخلفية؛ إذا انتهت فعلاً بيطلب دخول من جديد
   } else {
     A.clear();
@@ -1535,6 +1737,11 @@ A.onLateLogin?.(() => afterGoogle());
 scheduleEngineWarmup();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") scheduleEngineWarmup();
+  else if (A.user()) void trackAppEvent("app_background");
+});
+window.addEventListener("beforeunload", () => {
+  const tokenNow = A.session()?.access_token || null;
+  if (tokenNow && A.user()) void trackAppEvent("app_exit", tokenNow);
 });
 
 

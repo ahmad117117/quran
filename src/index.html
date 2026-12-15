@@ -30,6 +30,7 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/><circle cx="8" cy="15" r=".8"/><circle cx="12" cy="11" r=".8"/><circle cx="15" cy="13" r=".8"/><circle cx="20" cy="6" r=".8"/></symbol>
   </defs>
 </svg>
 
@@ -149,6 +150,37 @@
   </section>
 </main>
 
+<!-- لوحة الإدارة: داخل التطبيق، ولا تظهر إلا لحسابَي الإدارة المعتمدين -->
+<main id="admin" class="screen" hidden>
+  <section class="card admin-head">
+    <div><h2>لوحة الإدارة</h2><p class="hint">إحصائيات الحسابات واستخدام التطبيق والتنزيلات.</p></div>
+    <button id="adminRefresh" class="primary" type="button">تحديث البيانات</button>
+  </section>
+  <p id="adminMessage" class="admin-message" role="status" aria-live="polite"></p>
+  <section class="card">
+    <h3>الحسابات</h3>
+    <div id="adminStats" class="admin-grid"></div>
+  </section>
+  <section class="card">
+    <h3>حركة التطبيق</h3>
+    <div id="adminAppStats" class="admin-grid"></div>
+    <p class="hint">تسجيل الخروج يُحسب عند ضغط المستخدم على «تسجيل الخروج». إغلاق التطبيق يُسجل عند الإغلاق الطبيعي فقط؛ الإغلاق القسري أو انقطاع الجهاز قد لا يُسجل.</p>
+  </section>
+  <section class="card">
+    <h3>زيارات الموقع والتنزيلات</h3>
+    <div id="adminSiteStats" class="admin-grid"></div>
+    <div id="adminDownloadsByVersion" class="admin-version-list"></div>
+  </section>
+  <section class="card">
+    <h3>الحسابات المسجلة</h3>
+    <p class="hint">تُعرض عناوين البريد وحالة الحساب وتواريخ التسجيل والدخول فقط. كلمات المرور الأصلية لا يمكن عرضها.</p>
+    <div class="admin-table-wrap">
+      <table class="admin-table"><thead><tr><th>البريد</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
+    </div>
+    <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
+  </section>
+</main>
+
 <!-- القراءة -->
 <main id="waqf" class="screen" hidden>
   <section class="card">
@@ -183,6 +215,7 @@
     <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
     <button data-go="#/waqf"><svg><use href="#i-info"/></svg><span data-i="waqfNav"></span></button>
     <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>
+    <button id="adminNav" data-go="#/admin" hidden><svg><use href="#i-chart"/></svg><span>لوحة الإدارة</span></button>
   </nav>
   <button id="logoutBtn" class="d-logout"><svg><use href="#i-logout"/></svg><span data-i="acctLogout"></span></button>
 </aside>

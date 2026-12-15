@@ -3,94 +3,117 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ADMINS = new Set([
-  "shrktalagha1@gmail.com",
-  "ahmad117ndnd@gmail.com",
-]);
-
+const ADMINS = new Set(["shrktalagha1@gmail.com", "ahmad117ndnd@gmail.com"]);
 const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
-const cors = {
-  "Access-Control-Allow-Origin": SITE_ORIGIN || "null",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Vary": "Origin",
-};
+const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
 
-function reply(data: unknown, status = 200) {
+function corsHeaders(origin: string) {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "null",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+function reply(data: unknown, status = 200, origin = "null") {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+}
+async function accountSummary(db: ReturnType<typeof createClient>) {
+  const perPage = 1000;
+  let page = 1, total = 0, disabled = 0, registered30 = 0, signedIn30 = 0;
+  const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const maxPages = 100;
+  while (page <= maxPages) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error("users_unavailable");
+    const users = data?.users || [];
+    total += users.length;
+    for (const u of users) {
+      if (u.banned_until && new Date(u.banned_until).getTime() > Date.now()) disabled++;
+      if (u.created_at && new Date(u.created_at).getTime() >= since) registered30++;
+      if (u.last_sign_in_at && new Date(u.last_sign_in_at).getTime() >= since) signedIn30++;
+    }
+    if (users.length < perPage) return { total, active: total - disabled, disabled, registered_30d: registered30, signed_in_30d: signedIn30, complete: true };
+    page++;
+  }
+  return { total, active: total - disabled, disabled, registered_30d: registered30, signed_in_30d: signedIn30, complete: false };
 }
 
 Deno.serve(async (req) => {
-  const origin = (req.headers.get("origin") || "").replace(/\/$/, "");
-  if (!SITE_ORIGIN || origin !== SITE_ORIGIN) return reply({ error: "origin_not_allowed" }, 403);
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (!["GET", "POST"].includes(req.method)) return reply({ error: "method_not_allowed" }, 405);
+  const origin = (req.headers.get("origin") || "null").replace(/\/$/, "");
+  if (!ALLOWED_ORIGINS.has(origin)) return reply({ error: "origin_not_allowed" }, 403, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { status: 200, headers: corsHeaders(origin) });
+  if (!["GET", "POST"].includes(req.method)) return reply({ error: "method_not_allowed" }, 405, origin);
 
   try {
     const auth = req.headers.get("Authorization") || "";
     const jwt = auth.replace(/^Bearer\s+/i, "");
-    if (!jwt) return reply({ error: "unauthorized" }, 401);
+    if (!jwt) return reply({ error: "unauthorized" }, 401, origin);
 
-    // تحقق من هوية صاحب التوكن لدى Supabase Auth، ولا تثق بالبريد القادم من المتصفح.
     const authClient = createClient(URL, ANON, { auth: { persistSession: false } });
     const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
-    if (identityError || !identity.user?.email ||
-        !ADMINS.has(identity.user.email.toLowerCase())) {
-      return reply({ error: "forbidden" }, 403);
+    if (identityError || !identity.user?.email || !ADMINS.has(identity.user.email.toLowerCase())) {
+      return reply({ error: "forbidden" }, 403, origin);
     }
 
-    // مفتاح الخدمة يبقى داخل Edge Function ولا يصل إلى المتصفح مطلقاً.
     const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
-
     if (req.method === "GET") {
       const url = new URL(req.url);
       const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1)));
       const perPage = 100;
-      const [{ data: usersData, error: usersError }, { data: stats, error: statsError }] =
-        await Promise.all([
-          db.auth.admin.listUsers({ page, perPage }),
-          db.from("site_event_stats").select("*"),
-        ]);
-      if (usersError) return reply({ error: "users_unavailable" }, 500);
-      if (statsError) return reply({ error: "stats_unavailable" }, 500);
+      const [usersResult, siteResult, appResult, appSummaryResult, account_stats] = await Promise.all([
+        db.auth.admin.listUsers({ page, perPage }),
+        db.from("site_event_stats").select("*"),
+        db.from("app_event_stats").select("*"),
+        db.from("app_event_summary").select("*"),
+        accountSummary(db),
+      ]);
+      if (usersResult.error) return reply({ error: "users_unavailable" }, 500, origin);
+      if (siteResult.error) return reply({ error: "stats_unavailable" }, 500, origin);
+      if (appResult.error || appSummaryResult.error) return reply({ error: "app_stats_unavailable" }, 500, origin);
 
-      const users = (usersData?.users || []).map((u) => ({
+      const users = (usersResult.data?.users || []).map((u) => ({
         id: u.id,
         email: u.email || "",
         created_at: u.created_at,
         last_sign_in_at: u.last_sign_in_at,
         banned_until: u.banned_until,
+        disabled: !!u.banned_until && new Date(u.banned_until).getTime() > Date.now(),
         confirmed: !!u.email_confirmed_at,
+        is_admin: ADMINS.has((u.email || "").toLowerCase()),
       }));
-      return reply({ users, page, perPage, stats: stats || [] });
+      return reply({ users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
     }
 
     const body = await req.json();
-    if (body?.action !== "set_user_status" ||
-        typeof body.user_id !== "string" ||
+    if (body?.action === "send_password_reset" && typeof body.user_id === "string") {
+      const { data: target, error: lookupError } = await db.auth.admin.getUserById(body.user_id);
+      if (lookupError || !target.user?.email) return reply({ error: "user_not_found" }, 404, origin);
+      const { error } = await db.auth.resetPasswordForEmail(target.user.email, {
+        redirectTo: SITE_ORIGIN || undefined,
+      });
+      if (error) return reply({ error: "password_reset_failed" }, 500, origin);
+      return reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action !== "set_user_status" || typeof body.user_id !== "string" ||
         !["active", "disabled"].includes(body.status)) {
-      return reply({ error: "invalid_request" }, 400);
+      return reply({ error: "invalid_request" }, 400, origin);
     }
-    if (body.user_id === identity.user.id) {
-      return reply({ error: "cannot_change_own_status" }, 400);
-    }
-
+    if (body.user_id === identity.user.id) return reply({ error: "cannot_change_own_status" }, 400, origin);
     const { data: target, error: lookupError } = await db.auth.admin.getUserById(body.user_id);
-    if (lookupError || !target.user) return reply({ error: "user_not_found" }, 404);
-    // لا تسمح لأحد الحسابين الإداريين بتعطيل حساب الإدارة الآخر.
-    if (ADMINS.has((target.user.email || "").toLowerCase())) {
-      return reply({ error: "admin_account_protected" }, 403);
-    }
-
+    if (lookupError || !target.user) return reply({ error: "user_not_found" }, 404, origin);
+    if (ADMINS.has((target.user.email || "").toLowerCase())) return reply({ error: "admin_account_protected" }, 403, origin);
     const { error } = await db.auth.admin.updateUserById(body.user_id, {
       ban_duration: body.status === "disabled" ? "876000h" : "none",
     });
-    if (error) return reply({ error: "update_failed" }, 500);
-    return reply({ ok: true });
-  } catch {
-    return reply({ error: "server_error" }, 500);
+    if (error) return reply({ error: "update_failed" }, 500, origin);
+    return reply({ ok: true }, 200, origin);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "server_error";
+    return reply({ error: message === "users_unavailable" ? message : "server_error" }, 500, origin);
   }
 });
