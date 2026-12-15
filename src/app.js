@@ -50,7 +50,7 @@ const STR = {
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
     sensTitle: "سرعة كشف الغلط", sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
-    sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق",
+    sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق", sensSaved: "تم حفظ سرعة كشف الخطأ، وتُطبّق على جلسة التسميع التالية.", sensNext: "سيتم تطبيق السرعة الجديدة بعد إيقاف التسميع وبدء جلسة جديدة.",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط المايك للإلغاء)", findPrep: "عم يجهز المحرك…",
     findTimeout: "تأخر تجهيز البحث. أوقفنا المحاولة؛ جرّب مرة ثانية.", findCancelled: "تم إلغاء البحث بالقراءة.",
     wrongReading: "تنبيه: ابتعدت القراءة عن المقطع المحدد. أبقينا التحديد بمكانه حتى لا نقفز إلى آية متشابهة.",
@@ -118,7 +118,7 @@ const STR = {
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     sensTitle: "Mistake detection speed", sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
-    sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise",
+    sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise", sensSaved: "Mistake detection speed saved and will apply to the next recitation session.", sensNext: "The new speed will apply after stopping and starting a new recitation session.",
     micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the mic to cancel)", findPrep: "Preparing the engine…", findTimeout: "Search setup took too long. The attempt was stopped; please try again.",
     wrongReading: "Notice: the recitation moved away from the selected passage. The highlight is held to avoid jumping to a similar ayah.",
     findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
@@ -722,6 +722,14 @@ function followsReading(previous, next, maxWords = 10) {
   }
   return false;
 }
+// لا نسمح بالرجوع إلى آية سابقة بسبب تخمين واحد: نطلب بداية متتابعة
+// من الآية السابقة مباشرة، ثم نعتمد الإعادة بعد ثلاث كلمات متماسكة.
+function isReplayStep(previous, next, replay) {
+  if (!previous || !next || previous.surah !== next.surah || next.ayah !== previous.ayah - 1) return false;
+  if (next.word < 1 || next.word > 3) return false;
+  if (!replay || replay.ayah !== next.ayah || replay.surah !== next.surah) return next.word <= 2;
+  return next.word > replay.word && next.word <= replay.word + 3;
+}
 function noteWrongPosition(me, word) {
   const now = performance.now();
   const d = me.drift;
@@ -749,7 +757,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     policyFor(),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, lastConfirmedAt: 0 };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0 };
 
   session.subscribe((e) => {
     if (e.type === "position") {
@@ -765,8 +773,23 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       // قفل الانتقال: لا نقبل آية أخرى متشابهة إلا بعد بلوغ أواخر الآية الحالية
       // ثم بداية الآية التالية. القفز لآية بعيدة لا يغير التحديد أبداً.
       if (!followsReading(me.reached, w, 10)) {
-        noteWrongPosition(me, w);
-        return;
+        if (isReplayStep(me.reached, w, me.replay)) {
+          if (!me.replay || me.replay.ayah !== w.ayah || me.replay.surah !== w.surah) {
+            me.replay = { surah: w.surah, ayah: w.ayah, word: w.word, count: 1 };
+          } else {
+            me.replay.word = w.word;
+            me.replay.count++;
+          }
+          // لا نعيد المؤشر للخلف إلا بعد ثلاثة مواضع متتابعة تؤكد أن القارئ يراجع الآية فعلاً.
+          if (me.replay.count < 3) return;
+          me.reached = { ...w };
+        } else {
+          me.replay = null;
+          noteWrongPosition(me, w);
+          return;
+        }
+      } else {
+        me.replay = null;
       }
       me.drift = null;
       const el = wordEl(w);
@@ -1225,13 +1248,19 @@ $("delAll").onclick = async () => {
 const seg = (el, opts, cur, set) =>
   el.replaceChildren(...opts.map(([v, label]) => {
     const b = document.createElement("button");
+    b.type = "button";
     b.textContent = label;
     b.classList.toggle("on", v === cur);
+    b.setAttribute("aria-pressed", String(v === cur));
     b.onclick = () => set(v);
     return b;
   }));
 function buildSegs() {
-  seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => store.set("sens", v));
+  seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => {
+    store.set("sens", v);
+    buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
+    setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
   seg($("segLang"), [["ar", "العربية"], ["en", "English"]], lang, (v) => { lang = v; store.set("lang", v); applyLang(); });
   seg($("segTheme"), [["auto", t("themeAuto")], ["light", t("themeLight")], ["dark", t("themeDark")]],
     store.get("theme") || "auto", (v) => { store.set("theme", v); applyTheme(); buildSegs(); });
