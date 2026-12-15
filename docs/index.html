@@ -91,6 +91,16 @@ ol li::marker { color:var(--gold); font-weight:600; }
 .feat dd { margin:0; color:var(--muted); font-size:15.5px; }
 .end { height:40px; }
 
+.seo-section > p { max-width:760px; color:var(--muted); }
+.seo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.seo-card { border:1px solid var(--line); border-radius:16px; padding:20px; background:var(--night2); }
+.seo-card h3 { color:var(--gold); font:600 18px/1.6 var(--head); margin:0 0 8px; }
+.seo-card p, .seo-faq p { color:var(--muted); margin:0 0 12px; }
+.seo-card a { color:var(--mint); font-weight:600; text-decoration:none; }
+.seo-card a:hover { text-decoration:underline; }
+.seo-faq h3 { font:600 18px/1.6 var(--head); margin:24px 0 6px; color:var(--gold); }
+@media (max-width:860px) { .seo-grid { grid-template-columns:1fr; } }
+
 @media (max-width:860px) {
   .hero { grid-template-columns:1fr; gap:36px; padding-bottom:48px; }
   .cols, .feat { grid-template-columns:1fr; gap:28px 0; }
@@ -101,6 +111,9 @@ ol li::marker { color:var(--gold); font-weight:600; }
 </style>
 
 
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"رتّل مع الآغا","alternateName":"رتل مع الاغا","url":"__SITE_URL__","inLanguage":"ar"},{"@type":"SoftwareApplication","name":"رتّل مع الآغا","alternateName":"رتل مع الاغا","applicationCategory":"EducationalApplication","operatingSystem":"Android, Windows","description":"تطبيق لتسميع القرآن الكريم ومراجعة التلاوة والحفظ، مع متابعة القراءة والتنبيه إلى مواضع الخطأ.","url":"__SITE_URL__","inLanguage":"ar"}]}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -181,6 +194,22 @@ ol li::marker { color:var(--gold); font-weight:600; }
     </dl>
   </section>
 
+  <section class="block seo-section" aria-labelledby="seo-title">
+    <h2 id="seo-title" data-t="seoH">تسميع القرآن الكريم ومراجعة التلاوة والحفظ</h2>
+    <p data-t="seoIntro">رتّل مع الآغا تطبيق يساعدك على مراجعة حفظ القرآن بصوتك. افتح المايك واقرأ، ليتابع التطبيق كلمات التلاوة وينبّهك إلى المواضع التي تحتاج إلى مراجعة.</p>
+    <div class="seo-grid">
+      <article class="seo-card"><h3 data-t="seo1h">تسميع القرآن الكريم</h3><p data-t="seo1p">اختر السورة أو المقطع الذي تريد مراجعته، ثم اقرأ بصوتك. يتابع التطبيق القراءة كلمة بكلمة ويعرض موضع الخطأ أثناء التسميع.</p><a href="tasmee-quran.html" data-t="seo1link">اقرأ عن تسميع القرآن ←</a></article>
+      <article class="seo-card"><h3 data-t="seo2h">مراجعة التلاوة والتنبيه إلى الأخطاء</h3><p data-t="seo2p">يساعدك التطبيق على ملاحظة الكلمات التي تحتاج إلى إعادة مراجعة. وهو أداة مساعدة للتدريب، وليس بديلاً عن معلّم القرآن أو أحكام التجويد.</p><a href="tasheeh-tilawa.html" data-t="seo2link">اقرأ عن مراجعة التلاوة ←</a></article>
+      <article class="seo-card"><h3 data-t="seo3h">مراجعة حفظ القرآن الكريم</h3><p data-t="seo3p">راجع ما حفظته، واختر بداية المقطع ونهايته، واستفد من علامة موضع التوقف للعودة إلى آخر آية وصلت إليها.</p><a href="hifz-quran.html" data-t="seo3link">اقرأ عن مراجعة الحفظ ←</a></article>
+    </div>
+  </section>
+  <section class="block seo-faq" aria-labelledby="faq-title">
+    <h2 id="faq-title" data-t="faqH">أسئلة شائعة عن تطبيق رتّل مع الآغا</h2>
+    <h3 data-t="faq1h">هل يعمل التطبيق على أندرويد وويندوز؟</h3><p data-t="faq1p">نعم، تتوفر نسخ للتنزيل على أندرويد وويندوز من أزرار التحميل في هذه الصفحة.</p>
+    <h3 data-t="faq2h">هل يصحح التطبيق أحكام التجويد؟</h3><p data-t="faq2p">يتابع التطبيق كلمات القراءة وينبّه إلى مواضع قد تحتاج إلى مراجعة، لكنه لا يغني عن التلقي من معلّم متقن ولا يُعد حكماً كاملاً على أحكام التجويد.</p>
+    <h3 data-t="faq3h">هل يمكن الاستماع دون إنترنت؟</h3><p data-t="faq3p">يمكن تنزيل السور المتاحة للاستماع إليها دون اتصال بالإنترنت.</p>
+  </section>
+
   <div class="end"></div>
 </div>
 
@@ -206,6 +235,16 @@ const T = {
     win3: "كمّل التثبيت وافتح التطبيق من سطح المكتب.",
     win4: "لما ينزل إصدار جديد بيطلع بالتطبيق شريط أخضر فيه زر «حدّث» بيفتح هالصفحة. نزّل منها أحدث ملف وثبّته فوق القديم، ما بتحتاج تحذف شي.",
     featH: "شو فيه",
+    seoH: "تسميع القرآن الكريم ومراجعة التلاوة والحفظ",
+    seoIntro: "رتّل مع الآغا تطبيق يساعدك على مراجعة حفظ القرآن بصوتك. افتح المايك واقرأ، ليتابع التطبيق كلمات التلاوة وينبّهك إلى المواضع التي تحتاج إلى مراجعة.",
+    seo1h: "تسميع القرآن الكريم", seo1p: "اختر السورة أو المقطع الذي تريد مراجعته، ثم اقرأ بصوتك. يتابع التطبيق القراءة كلمة بكلمة ويعرض موضع الخطأ أثناء التسميع.", seo1link: "اقرأ عن تسميع القرآن ←",
+    seo2h: "مراجعة التلاوة والتنبيه إلى الأخطاء", seo2p: "يساعدك التطبيق على ملاحظة الكلمات التي تحتاج إلى إعادة مراجعة. وهو أداة مساعدة للتدريب، وليس بديلاً عن معلّم القرآن أو أحكام التجويد.", seo2link: "اقرأ عن مراجعة التلاوة ←",
+    seo3h: "مراجعة حفظ القرآن الكريم", seo3p: "راجع ما حفظته، واختر بداية المقطع ونهايته، واستفد من علامة موضع التوقف للعودة إلى آخر آية وصلت إليها.", seo3link: "اقرأ عن مراجعة الحفظ ←",
+    faqH: "أسئلة شائعة عن تطبيق رتّل مع الآغا",
+    faq1h: "هل يعمل التطبيق على أندرويد وويندوز؟", faq1p: "نعم، تتوفر نسخ للتنزيل على أندرويد وويندوز من أزرار التحميل في هذه الصفحة.",
+    faq2h: "هل يصحح التطبيق أحكام التجويد؟", faq2p: "يتابع التطبيق كلمات القراءة وينبّه إلى مواضع قد تحتاج إلى مراجعة، لكنه لا يغني عن التلقي من معلّم متقن ولا يُعد حكماً كاملاً على أحكام التجويد.",
+    faq3h: "هل يمكن الاستماع دون إنترنت؟", faq3p: "يمكن تنزيل السور المتاحة للاستماع إليها دون اتصال بالإنترنت.",
+
     f1t: "تسميع بالمايك", f1d: "محرك التسميع شغّال داخل التطبيق، بيتابع قراءتك كلمة بكلمة وبينبّهك عالغلط فوراً.",
     f2t: "من آية لآية", f2d: "حدّد البداية والنهاية، واسمع أو سمّع المقطع اللي بدك ياه بس.",
     f3t: "اثنا عشر قارئ", f3d: "العفاسي، الحصري، المنشاوي، عبد الباسط، السديس، الشريم، وغيرهم.",
@@ -231,6 +270,16 @@ const T = {
     win3: "Finish the setup and open the app from your desktop.",
     win4: "When a new version is out, a green bar with an Update button appears in the app and opens this page. Download the latest file and install it over the old one. No need to uninstall.",
     featH: "What's inside",
+    seoH: "Quran recitation, review and memorization",
+    seoIntro: "Rattil Al-Agha helps you review Quran memorization aloud. Turn on the microphone and recite while the app follows the words and points out places to review.",
+    seo1h: "Quran recitation practice", seo1p: "Choose a surah or passage and recite aloud. The app follows the recitation word by word and highlights a word that may need another review.", seo1link: "Learn about Quran recitation →",
+    seo2h: "Reviewing recitation and spotting mistakes", seo2p: "The app helps you notice words that may need review. It is a practice aid, not a replacement for learning from a qualified Quran teacher or studying tajweed.", seo2link: "Learn about recitation review →",
+    seo3h: "Reviewing Quran memorization", seo3p: "Review what you have memorized, choose the passage boundaries, and use the saved stopping place to return to the last ayah you reached.", seo3link: "Learn about memorization review →",
+    faqH: "Frequently asked questions about Rattil Al-Agha",
+    faq1h: "Does the app work on Android and Windows?", faq1p: "Yes. Android and Windows versions are available from the download buttons on this page.",
+    faq2h: "Does the app correct tajweed rules?", faq2p: "The app follows recited words and points out places that may need review. It does not replace learning from a qualified teacher or provide a complete tajweed assessment.",
+    faq3h: "Can I listen offline?", faq3p: "You can download available surahs and listen to them without an internet connection.",
+
     f1t: "Recitation with the mic", f1d: "The recitation engine runs inside the app. It follows you word by word and flags mistakes right away.",
     f2t: "From ayah to ayah", f2d: "Pick a start and an end, then listen to or recite just that passage.",
     f3t: "Twelve reciters", f3d: "Alafasy, Al-Husary, Al-Minshawi, Abdul Basit, As-Sudais, Ash-Shuraim and more.",
