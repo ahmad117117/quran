@@ -36,9 +36,21 @@ await copyFile("src/index.html", "www/index.html");
 await copyFile("src/style.css", "www/style.css");
 await copyFile("src/logo.png", "www/logo.png");
 
+const ortExternal = { name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } };
+
+// حزمة منفصلة لمحرك التسميع (@tilawa/core) ومشغّل الذكاء الاصطناعي: تصغير بس، بدون تعتيم.
+// سبب الفصل: كود المحرك هو اللي بيشتغل كل إطار صوت أثناء التسميع (المقارنة الصوتية الحيّة)،
+// وتعتيمه (خصوصاً تشفير النصوص base64) بيبطّئ هالحلقة الحساسة للتوقيت ويسبّب تهنيج بالتسميع.
+// نعتّم بس كودنا احنا (app.js): واجهة المستخدم، صلاحية الأدمن، شروط العرض... وهو كود خفيف وغير حسّاس للسرعة.
+const vendor = await build({
+  stdin: { contents: 'export { createTilawa, prepareMicrophone } from "@tilawa/core/web";', resolveDir: ".", loader: "js" },
+  bundle: true, format: "esm", minify: true, write: false, plugins: [ortExternal],
+});
+await writeFile("www/vendor-engine.js", vendor.outputFiles[0].text);
+
 const bundled = await build({
   entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true, write: false,
-  plugins: [{ name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } }],
+  plugins: [ortExternal, { name: "tilawa-external", setup(b) { b.onResolve({ filter: /^@tilawa\/core\/web$/ }, () => ({ path: "./vendor-engine.js", external: true })); } }],
   define: {
     __TIER__: JSON.stringify(tierName),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
@@ -47,8 +59,6 @@ const bundled = await build({
     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
   },
 });
-// تعتيم خفيف فوق التصغير: يرفع صعوبة قراءة المنطق (مثلاً شروط صلاحية الأدمن) بدون ما يبطّئ المحرك،
-// فما منستعمل control-flow flattening (بتزيد الحمل على كود بيشتغل كل إطار صوت).
 const obfuscated = JavaScriptObfuscator.obfuscate(bundled.outputFiles[0].text, {
   compact: true, controlFlowFlattening: false, deadCodeInjection: false,
   stringArray: true, stringArrayThreshold: 0.75, stringArrayEncoding: ["base64"],
