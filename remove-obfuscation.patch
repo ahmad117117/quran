@@ -1,0 +1,72 @@
+--- a/scripts/build.mjs	2026-12-16 06:47:24.000000000 +0000
++++ b/scripts/build.mjs	2026-12-16 13:46:51.731038102 +0000
+@@ -2,7 +2,6 @@
+ import { mkdir, readFile, writeFile, copyFile, rm, readdir } from "node:fs/promises";
+ import { createHash } from "node:crypto";
+ import { build } from "esbuild";
+-import JavaScriptObfuscator from "javascript-obfuscator";
+ import { PageList, SurahList, JuzList } from "quran-meta/hafs";
+ import { MODEL_REGISTRY } from "@tilawa/core";
+ 
+@@ -38,19 +37,11 @@
+ 
+ const ortExternal = { name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } };
+ 
+-// حزمة منفصلة لمحرك التسميع (@tilawa/core) ومشغّل الذكاء الاصطناعي: تصغير بس، بدون تعتيم.
+-// سبب الفصل: كود المحرك هو اللي بيشتغل كل إطار صوت أثناء التسميع (المقارنة الصوتية الحيّة)،
+-// وتعتيمه (خصوصاً تشفير النصوص base64) بيبطّئ هالحلقة الحساسة للتوقيت ويسبّب تهنيج بالتسميع.
+-// نعتّم بس كودنا احنا (app.js): واجهة المستخدم، صلاحية الأدمن، شروط العرض... وهو كود خفيف وغير حسّاس للسرعة.
+-const vendor = await build({
+-  stdin: { contents: 'export { createTilawa, prepareMicrophone } from "@tilawa/core/web";', resolveDir: ".", loader: "js" },
+-  bundle: true, format: "esm", minify: true, write: false, plugins: [ortExternal],
+-});
+-await writeFile("www/vendor-engine.js", vendor.outputFiles[0].text);
+-
+-const bundled = await build({
+-  entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true, write: false,
+-  plugins: [ortExternal, { name: "tilawa-external", setup(b) { b.onResolve({ filter: /^@tilawa\/core\/web$/ }, () => ({ path: "./vendor-engine.js", external: true })); } }],
++// حزمة واحدة: تصغير (minify) فقط، بدون أي تعتيم أو تشفير. (نفس طريقة النسخة الأولى السريعة)
++await build({
++  entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
++  plugins: [ortExternal],
++  outfile: "www/app.js",
+   define: {
+     __TIER__: JSON.stringify(tierName),
+     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
+@@ -59,12 +50,6 @@
+     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
+   },
+ });
+-const obfuscated = JavaScriptObfuscator.obfuscate(bundled.outputFiles[0].text, {
+-  compact: true, controlFlowFlattening: false, deadCodeInjection: false,
+-  stringArray: true, stringArrayThreshold: 0.75, stringArrayEncoding: ["base64"],
+-  identifierNamesGenerator: "mangled", renameGlobals: false, selfDefending: false,
+-}).getObfuscatedCode();
+-await writeFile("www/app.js", obfuscated);
+ 
+ if (!noModel) {
+   const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
+--- a/scripts/android-perms.mjs	2026-12-16 06:47:24.000000000 +0000
++++ b/scripts/android-perms.mjs	2026-12-16 13:46:51.731613124 +0000
+@@ -39,11 +39,3 @@
+ await writeFile(gradleFile, g);
+ console.log(`versionCode=${code} versionName=${ver} ✔`);
+ 
+-// تصغير/تعتيم كود جافا الخاص بـ Capacitor نفسه (R8) — ملفات الواجهة (www) معتّمة مسبقاً بخطوة بناء منفصلة
+-if (/minifyEnabled\s+false/.test(g)) {
+-  g = g.replace(/minifyEnabled\s+false/, "minifyEnabled true\n            shrinkResources true");
+-  await writeFile(gradleFile, g);
+-  console.log("minifyEnabled/shrinkResources ✔");
+-} else {
+-  console.log("⚠ ما لقيت minifyEnabled false بـ build.gradle (تغيّر قالب Capacitor)، تجاهلت هالخطوة بأمان.");
+-}
+--- a/package.json	2026-12-16 06:47:24.000000000 +0000
++++ b/package.json	2026-12-16 13:46:51.731489239 +0000
+@@ -23,7 +23,6 @@
+     "electron": "^45.7.0",
+     "electron-builder": "^26.18.0",
+     "esbuild": "^0.28.2",
+-    "javascript-obfuscator": "^4.1.1",
+     "onnxruntime-web": "1.30.0",
+     "quran-meta": "^6.0.0"
+   },
