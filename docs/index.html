@@ -319,8 +319,9 @@ function paintDownloads() {
   const apk = rel?.android, exe = rel?.windows;
   $("metaApk").textContent = apk ? `${apk.name} · ${fmtSize(apk.size)}` : "APK";
   $("metaExe").textContent = exe ? `${exe.name} · ${fmtSize(exe.size)}` : "EXE";
-  $("dlAndroid").href = BASE + (apk ? apk.file : "rattil.apk");
-  $("dlWin").href = BASE + (exe ? exe.file : "Rattil-Al-Agha.exe");
+  const fileUrl = (a, fallback) => (a ? (/^https?:/.test(a.file) ? a.file : BASE + a.file) : BASE + fallback);   // الـ json بيحتوي رابط التحميل المباشر من GitHub Releases
+  $("dlAndroid").href = fileUrl(apk, "rattil.apk");
+  $("dlWin").href = fileUrl(exe, "Rattil-Al-Agha.exe");
   if (rel && !exe) { $("dlWin").classList.add("off"); $("metaExe").textContent = t("soon"); }
   const newest = [apk, exe].filter(Boolean).sort((x, y) => y.build - x.build)[0];
   const n = newest ? String(newest.build) : "";
