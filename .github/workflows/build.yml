@@ -4,14 +4,17 @@ on:
     paths-ignore:
       - "docs/**"
   workflow_dispatch:
+env:
+  BUILD_BASE: "81"   # رقم آخر تشغيل قديم؛ رقم الإصدار = رقم التشغيل - هالرقم (فأول إصدار جديد = 1)
 jobs:
   apk:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # عشان ينشر الإصدار (Release) تلقائياً
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
     steps:
+      - name: رقم الإصدار
+        shell: bash
+        run: echo "BUILD_NUMBER=$(( ${{ github.run_number }} - BUILD_BASE ))" >> "$GITHUB_ENV"
       - name: تأكد من مفتاح التوقيع
         env: { KS: "${{ secrets.KEYSTORE_B64 }}", PW: "${{ secrets.KEYSTORE_PASS }}" }
         run: |
@@ -49,8 +52,8 @@ jobs:
         with:
           repository: ahmad117117/ahmad117117.github.io   # مستودع التحميلات العام
           token: ${{ secrets.DOWNLOADS_TOKEN }}
-          tag_name: build-${{ github.run_number }}
-          name: "رتل مع الاغا - إصدار ${{ github.run_number }}"
+          tag_name: build-${{ env.BUILD_NUMBER }}
+          name: "رتل مع الاغا - إصدار ${{ env.BUILD_NUMBER }}"
           files: rattil.apk
           make_latest: true
   windows:
@@ -58,9 +61,10 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}   # عشان تطبيق اللابتوب يعرف رقم إصداره ويفحص التحديث
     steps:
+      - name: رقم الإصدار
+        shell: bash
+        run: echo "BUILD_NUMBER=$(( ${{ github.run_number }} - BUILD_BASE ))" >> "$GITHUB_ENV"   # عشان تطبيق اللابتوب يعرف رقم إصداره ويفحص التحديث
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -77,7 +81,7 @@ jobs:
         with:
           repository: ahmad117117/ahmad117117.github.io
           token: ${{ secrets.DOWNLOADS_TOKEN }}
-          tag_name: build-${{ github.run_number }}
+          tag_name: build-${{ env.BUILD_NUMBER }}
           files: dist/Rattil-Al-Agha.exe
   publish:
     # بعد ما ينتهي البناء: بنبني صفحة التحميل + android.json/windows.json وبننشرهم على GitHub Pages (مجاناً)
