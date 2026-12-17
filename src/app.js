@@ -850,14 +850,8 @@ async function startFind() {
       if (!followsForFind(prev, c.word)) f.hits = [];
       f.hits.push({ word: c.word, start: c.span?.start || c.word });
       if (f.hits.length > 5) f.hits.shift();
-      // لا ننتقل اعتماداً على تخمين منفرد أو تخمينين؛ نطلب ثلاثة مواضع متتابعة متماسكة.
-      if (f.hits.length >= 3) {
-        const last = f.hits.slice(-3);
-        if (last.every((x, i) => i === 0 || followsForFind(last[i - 1].word, x.word))) {
-          const first = last[0].start;
-          go(first);
-        }
-      }
+      // ننتقل فوراً عند أول موضع مؤكد (locked) بثقة كافية، نفس التخمين اللي بيظهر للمستخدم.
+      go(f.hits.at(-1).start);
     });
     f.mic = await tilawa.listen(session, { prepared: f.prepared });
     if (finder !== f) { try { await f.mic.stop(); } catch {} return; }
