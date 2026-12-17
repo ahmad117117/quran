@@ -22,7 +22,7 @@ if (!r.ok) {
     const a = (rel.assets || []).find((x) => re.test(x.name));
     if (!a) { console.log(`ما في ملف ${platform} بهالإصدار`); continue; }
     await writeFile(`public/${platform}.json`, JSON.stringify({
-      build, version, name: a.name, file: a.browser_download_url, size: a.size, date: a.updated_at || rel.published_at,
+      build, version, name: a.name, file: process.env.SITE_URL ? `${SITE}/${a.name}` : a.browser_download_url, size: a.size, date: a.updated_at || rel.published_at,
     }));
     console.log(platform, "←", a.name, (a.size / 1048576).toFixed(1), "MB");
   }
