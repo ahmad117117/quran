@@ -47,6 +47,8 @@ jobs:
           path: rattil.apk
       - uses: softprops/action-gh-release@v2
         with:
+          repository: ahmad117117/ahmad117117.github.io   # مستودع التحميلات العام
+          token: ${{ secrets.DOWNLOADS_TOKEN }}
           tag_name: build-${{ github.run_number }}
           name: "رتل مع الاغا - إصدار ${{ github.run_number }}"
           files: rattil.apk
@@ -73,15 +75,34 @@ jobs:
           path: dist/Rattil-Al-Agha.exe
       - uses: softprops/action-gh-release@v2
         with:
+          repository: ahmad117117/ahmad117117.github.io
+          token: ${{ secrets.DOWNLOADS_TOKEN }}
           tag_name: build-${{ github.run_number }}
           files: dist/Rattil-Al-Agha.exe
   publish:
-    # بعد ما ينتهي البناء: قلّ لـ Render يسحب آخر إصدار وينشرو (Render هو اللي بيستضيف الصفحة والتحميل)
+    # بعد ما ينتهي البناء: بنبني صفحة التحميل + android.json/windows.json وبننشرهم على GitHub Pages (مجاناً)
     needs: [apk, windows]
     if: ${{ always() && needs.apk.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - env: { HOOK: "${{ secrets.RENDER_DEPLOY_HOOK }}" }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: بناء ملفات الموقع
+        env: { GH_TOKEN: "${{ secrets.DOWNLOADS_TOKEN }}", SITE_URL: "${{ secrets.SITE_URL }}" }
+        run: node scripts/site-build.mjs
+      - name: نشر الموقع
+        env: { GH_TOKEN: "${{ secrets.DOWNLOADS_TOKEN }}" }
         run: |
-          if [ -z "$HOOK" ]; then echo "::error::ناقص RENDER_DEPLOY_HOOK"; exit 1; fi
-          curl -fsS -X POST "$HOOK"
+          if [ -z "$GH_TOKEN" ]; then echo "::error::ناقص DOWNLOADS_TOKEN"; exit 1; fi
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/ahmad117117/ahmad117117.github.io.git" site
+          find site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r public/. site/
+          touch site/.nojekyll
+          cd site
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "ما في تغيير بالموقع"; exit 0; fi
+          git commit -m "site: build ${{ github.run_number }}"
+          git push
