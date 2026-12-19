@@ -104,6 +104,15 @@
     <small data-i="sensHint"></small>
   </section>
   <section class="card">
+    <label class="lbl" data-i="hornTitle"></label>
+    <nav id="segHorn" class="seg"></nav>
+  </section>
+  <section class="card">
+    <label class="lbl" data-i="tashTitle"></label>
+    <nav id="segTash" class="seg"></nav>
+    <small data-i="tashHint"></small>
+  </section>
+  <section class="card">
     <div class="switch-row">
       <div><b data-i="compat"></b><small data-i="compatHint"></small></div>
       <label class="switch"><input id="compat" type="checkbox"><span></span></label>
@@ -198,8 +207,6 @@
     <button id="next" class="pill"><span data-i="next"></span><svg><use href="#i-fwd"/></svg></button>
   </div>
   <div id="rangeRow">
-    <label><span data-i="rangeFrom"></span><select id="rFrom" class="rsel"></select></label>
-    <label><span data-i="rangeTo"></span><select id="rTo" class="rsel"></select></label>
     <button id="markBtn" class="pill" type="button"><svg><use href="#i-bookmark"/></svg><span data-i="markHere"></span></button>
   </div>
   <div id="text" dir="rtl"></div>
@@ -287,6 +294,10 @@
       <svg class="s"><use href="#i-stop"/></svg>
     </button>
     <button id="dl" class="round" aria-label="download"><svg><use href="#i-download"/></svg></button>
+  </div>
+  <div class="bar-range">
+    <label class="rpill from"><span data-i="rangeFrom"></span><b id="rFromV">-</b><select id="rFrom" class="rsel" aria-label="from ayah"></select></label>
+    <label class="rpill to"><span data-i="rangeTo"></span><b id="rToV">-</b><select id="rTo" class="rsel" aria-label="to ayah"></select></label>
   </div>
 </footer>
 

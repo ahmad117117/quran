@@ -19,7 +19,7 @@
     "@capacitor/cli": "7.6.11",
     "@capacitor/core": "7.6.11",
     "@fontsource/amiri-quran": "^5.3.1",
-    "@tilawa/core": "2.4.0",
+    "@tilawa/core": "2.5.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",

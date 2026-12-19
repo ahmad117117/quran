@@ -62,5 +62,20 @@ if (!noModel) {
   if (createHash("sha256").update(bytes).digest("hex") !== tier.sha256) throw new Error("النموذج تالف (sha256)");
   await mkdir(`www/v3/${tier.base}`, { recursive: true });
   await writeFile(`www/v3/${rel}`, bytes);
+
+  // نموذج التحقق من الكلمة (V5 word verifier، 2.2MB): هو اللي بيفحص الحركات (فتحة/كسرة/ضمة) والشدة داخل الكلمة.
+  // بدونه وضع النطق بيشتغل بنص قوته. المحرك بيجيبه من <assetBase>/models/... فنحطه بنفس المسار.
+  const vf = MODEL_REGISTRY.verifier;
+  if (vf) {
+    const vurl = "https://tilawa.dev/v3/" + vf.base + vf.file;
+    console.log("تنزيل نموذج التشكيل:", vurl);
+    const vres = await fetch(vurl);
+    if (!vres.ok) throw new Error(`فشل تنزيل نموذج التشكيل: ${vres.status}`);
+    const vbytes = Buffer.from(await vres.arrayBuffer());
+    if (vbytes.length !== vf.bytes) throw new Error("نموذج التشكيل ناقص");
+    if (createHash("sha256").update(vbytes).digest("hex") !== vf.sha256) throw new Error("نموذج التشكيل تالف (sha256)");
+    await mkdir(`www/v3/${vf.base}`, { recursive: true });
+    await writeFile(`www/v3/${vf.base}${vf.file}`, vbytes);
+  }
 }
 console.log("www جاهز ✔");

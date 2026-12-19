@@ -50,7 +50,11 @@ const STR = {
     errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    sensTitle: "سرعة كشف الغلط", sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
+    hornTitle: "قوة صوت الصفارة", hornMid: "عادي", hornLoud: "عالي", hornMax: "أعلى شي",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "بيفحص الفتحة والكسرة والضمة والشدة والمدود، حتى لو الكلمة صحيحة بحروفها. «الحركات» هو الأنسب للحفظ؛ «الحروف» بيضيف الحروف المتشابهة (س/ص، ت/ط...)؛ «كامل» بيضيف التجويد. التلوين البرتقالي = خطأ تشكيل.",
+    tashOff: "مطفي", tashVowels: "الحركات", tashLetters: "+ الحروف", tashFull: "كامل",
+    tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق",
+    sensTitle: "سرعة كشف الغلط",sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق", sensSaved: "تم حفظ سرعة كشف الخطأ، وتُطبّق على جلسة التسميع التالية.", sensNext: "سيتم تطبيق السرعة الجديدة بعد إيقاف التسميع وبدء جلسة جديدة.",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط الزر للإلغاء)", findStopLbl: "إيقاف البحث", findPrep: "عم يجهز المحرك…",
     jumpMsg: "⚠ انتقلت لآية ثانية! رجّع لمكانك", errNow: "فوراً", errEnd: "بعد الإيقاف", errModeNext: "الوضع الجديد بينطبق من جلسة التسميع الجاية.",
@@ -121,7 +125,11 @@ const STR = {
     errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    sensTitle: "Mistake detection speed", sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
+    hornTitle: "Alert volume", hornMid: "Normal", hornLoud: "Loud", hornMax: "Maximum",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "Checks fatha, kasra, damma, shadda and madd even when the word's letters are right. “Vowels” suits memorisation; “+ Letters” adds look-alike letters (s/ṣ, t/ṭ…); “Full” adds tajweed. Orange = pronunciation mistake.",
+    tashOff: "Off", tashVowels: "Vowels", tashLetters: "+ Letters", tashFull: "Full",
+    tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake",
+    sensTitle: "Mistake detection speed",sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise", sensSaved: "Mistake detection speed saved and will apply to the next recitation session.", sensNext: "The new speed will apply after stopping and starting a new recitation session.",
     micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the button to cancel)", findStopLbl: "Stop search", findPrep: "Preparing the engine…",
     jumpMsg: "⚠ You jumped to another ayah! Go back to your place", errNow: "Instantly", errEnd: "After stop", errModeNext: "The new mode applies from the next recitation session.",
@@ -573,8 +581,15 @@ function fillRange(from, to) {
 function syncRange() {
   $("rFrom").value = rng.from;
   $("rTo").value = rng.to;
-  for (const el of $("text").querySelectorAll("[data-x]"))
+  $("rFromV").textContent = $("rFrom").selectedOptions[0]?.textContent || "-";
+  $("rToV").textContent = $("rTo").selectedOptions[0]?.textContent || "-";
+  for (const el of $("text").querySelectorAll("[data-x]")) {
     el.classList.toggle("out", +el.dataset.x < rng.from || +el.dataset.x > rng.to);
+    if (el.classList.contains("num")) {
+      el.classList.toggle("rfrom", +el.dataset.x === rng.from);
+      el.classList.toggle("rto", +el.dataset.x === rng.to);
+    }
+  }
   paintMark();
 }
 function lockRange() { $("rFrom").disabled = $("rTo").disabled = !!(run || busy || finishing); }
@@ -625,6 +640,21 @@ function viewRange() {
 
 /* ---------- الصفّارة ---------- */
 let audio;
+// قوة الصفارة: عادي / عالي / أعلى. بنمرّر الصوت على ضاغط (compressor) حتى يصير أعلى بدون تشويش مزعج.
+const HORN = { mid: 1.6, loud: 3.2, max: 6 };
+const hornLevel = () => (HORN[store.get("horn")] ? store.get("horn") : "loud");
+let master = null;
+function hornOut() {
+  if (!master || master.ctx !== audio) {
+    const comp = audio.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 10; comp.attack.value = 0.002; comp.release.value = 0.2;
+    const g = audio.createGain();
+    g.connect(comp).connect(audio.destination);
+    master = { ctx: audio, g };
+  }
+  master.g.gain.value = HORN[hornLevel()];
+  return master.g;
+}
 function tone(freq, duration, offset = 0, volume = 0.2) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -639,7 +669,7 @@ function tone(freq, duration, offset = 0, volume = 0.2) {
     gain.gain.setValueAtTime(volume, startAt);
     gain.gain.setValueAtTime(volume, startAt + duration * 0.7);   // نثبّت القوة أغلب المدة بدل ما تخفت فوراً
     gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
-    osc.connect(gain).connect(audio.destination);
+    osc.connect(gain).connect(hornOut());
     osc.start(startAt);
     osc.stop(startAt + duration + 0.02);
     osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch {} };
@@ -671,7 +701,7 @@ function alarm(kind = "normal") {
     tone(260, 0.35, 0.62, 0.9);
     try { navigator.vibrate?.([200, 80, 200, 80, 200]); } catch {}
   } else {
-    tone(880, 0.35, 0, 0.85);
+    tone(880, 0.5, 0, 0.9);
     try { navigator.vibrate?.(300); } catch {}
   }
   document.body.classList.remove("flash");
@@ -923,11 +953,26 @@ async function start() {
 }
 
 // سرعة التأكيد: كم نستنى قبل ما نحكم إنه غلط (بدل الانتظار للكلمة التالية)
-const SENS = { fast: { ms: 250, c: 0.4 }, mid: { ms: 500, c: 0.5 }, slow: { ms: 1200, c: 0.6 } };
+const SENS = { fast: { ms: 120, c: 0.35 }, mid: { ms: 250, c: 0.45 }, slow: { ms: 700, c: 0.6 } };
 // وضع عرض الأخطاء: now = فوراً وقت ما تغلط، end = كلها بعد ما توقف التسميع
 const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
-const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");
-const policyFor = () => ({ confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c });
+const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "fast");   // الافتراضي: سريع (يردّ أول ما تغلط)
+// كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
+const PRON = {
+  vowels: ["short_vowel", "long_vowel", "vowel_length", "missing_shadda"],
+  letters: ["short_vowel", "long_vowel", "vowel_length", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
+  full: undefined, // كل الأصناف
+};
+const tashMode = () => (["off", "vowels", "letters", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
+const policyFor = () => {
+  const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
+  const m = tashMode();
+  if (m !== "off") p.pronunciation = m === "full" ? true : { classes: PRON[m] };
+  return p;
+};
+const PRON_CLASSES = new Set(["short_vowel", "long_vowel", "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]);
+const isPron = (c) => !!c && (PRON_CLASSES.has(c) || c.startsWith("consonant_"));
+const TASH_LABEL = { short_vowel: "tashShort", long_vowel: "tashLong", vowel_length: "tashLong", missing_shadda: "tashShadda", madd_natural: "tashMadd", ghunna: "tashGhunna", qalqalah: "tashQalqala", tafkheem: "tashTafkheem" };
 // ترتيب الكلمة داخل المصحف (للمقارنة بين المواقع)
 const wordPos = (w) => (firstOfSurah[w.surah] + w.ayah - 1) * 1000 + w.word;
 const inSeg = (w, seg, fromAyah) => w && w.surah === seg.surah && w.ayah >= fromAyah && w.ayah <= seg.toAyah;
@@ -988,32 +1033,27 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       const w = c?.word;
       if (!w || e.state !== "locked") return; // لا نتبع التخمينات الملتبسة أو غير المثبّتة
       if (!inSeg(w, seg, fromAyah)) { noteWrongPosition(me, w); return; }
-      // في جلسة الحفظ يعطينا المحرك الموضع المتوقع؛ إذا اختلف أعلى تخمين عنه ننتظر ولا نقفز.
-      if (e.expected && Math.abs(wordPos(w) - wordPos(e.expected)) > 2) {
-        noteWrongPosition(me, w);
-        return;
-      }
-      // قفل الانتقال: لا نقبل آية أخرى متشابهة إلا بعد بلوغ أواخر الآية الحالية
-      // ثم بداية الآية التالية. القفز لآية بعيدة لا يغير التحديد أبداً.
-      if (!followsReading(me.reached, w, 10)) {
-        if (isReplayStep(me.reached, w, me.replay)) {
-          if (!me.replay || me.replay.ayah !== w.ayah || me.replay.surah !== w.surah) {
-            me.replay = { surah: w.surah, ayah: w.ayah, word: w.word, count: 1 };
-          } else {
-            me.replay.word = w.word;
-            me.replay.count++;
-          }
-          // لا نعيد المؤشر للخلف إلا بعد ثلاثة مواضع متتابعة تؤكد أن القارئ يراجع الآية فعلاً.
-          if (me.replay.count < 3) return;
-          me.reached = { ...w };
-        } else {
-          me.replay = null;
-          noteWrongPosition(me, w);
-          return;
-        }
+      // تتبّع القارئ: إذا الموضع الجديد بيكمّل القراءة (لقدّام لحد 10 كلمات) منقبله مباشرة، حتى لو المحرك لسا
+      // "متوقع" كلمة قبله (القارئ غلط/نطّ كلمات وكمّل). الأخطاء نفسها بيعلنها checker، فما في داعي نوقف المؤشر.
+      const prev = me.reached;
+      let rewound = false;
+      if (!followsReading(prev, w, 10)) {
+        // موضع بعيد عن اللي قبله: إعادة الآية من أولها، رجوع للآية السابقة، أو غلط ثم متابعة بعد قفزة قصيرة.
+        const local = !!prev && w.surah === prev.surah && Math.abs(w.ayah - prev.ayah) <= 1;
+        const c = me.cand;
+        const coherent = c && c.surah === w.surah && c.ayah === w.ayah && w.word >= c.word && w.word - c.word <= 4;
+        me.cand = coherent ? { ...c, word: w.word, count: c.count + 1 } : { surah: w.surah, ayah: w.ayah, word: w.word, count: 1 };
+        const need = prev && w.ayah === prev.ayah ? 2 : 3;   // رجعة جوّا نفس الآية بتكفيها قراءتين متتابعتين
+        if (!local) { noteWrongPosition(me, w); return; }   // قفزة لآية بعيدة: صفارة "انتقلت" متل قبل
+        if (me.cand.count < need) return;                    // ننتظر تأكيد من غير صفارة
+        rewound = w.ayah < prev.ayah || (w.ayah === prev.ayah && w.word < prev.word - 1);
       } else {
-        me.replay = null;
+        rewound = !!prev && w.ayah === prev.ayah && w.word < prev.word - 1;
       }
+      me.cand = null;
+      me.replay = null;
+      // لما القارئ يعيد الآية: نشيل علامات "مشكوك فيها" القديمة (البرتقالية/المنقطة)، الأخطاء المؤكدة بتضل لحد ما يصححها المحرك.
+      if (rewound) for (const [id, x] of mistakes) if (x?.classList.contains("warn") && !x.classList.contains("bad")) { x.classList.remove("warn"); mistakes.delete(id); }
       me.drift = null;
       const el = wordEl(w);
       if (!el) return;
@@ -1067,6 +1107,12 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       } else if (e.state === "resolved" || e.state === "uncertain") {
         mistakes.delete(e.id);
         el?.classList.remove("bad", "warn");
+      }
+      // أخطاء التشكيل/النطق: نلوّنها بلون مختلف (برتقالي) وبنكتب نوعها بالحالة
+      if (isPron(e.errorClass)) {
+        if (e.state === "confirmed") { el?.classList.add("tash"); if (el) el.title = t(TASH_LABEL[e.errorClass] ?? "tashGeneric"); }
+        else if (e.state === "resolved" || e.state === "uncertain") el?.classList.remove("tash");
+        if (run === me && e.state === "confirmed") { setStatus(t(TASH_LABEL[e.errorClass] ?? "tashGeneric")); return; }
       }
       if (run === me) setStatus(t("listening", num(mistakes.size)));
     }
@@ -1511,6 +1557,16 @@ function buildSegs() {
     store.set("sens", v);
     buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
     setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
+  seg($("segTash"), [["off", t("tashOff")], ["vowels", t("tashVowels")], ["letters", t("tashLetters")], ["full", t("tashFull")]], tashMode(), (v) => {
+    store.set("tash", v);
+    buildSegs();
+    setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
+  seg($("segHorn"), [["mid", t("hornMid")], ["loud", t("hornLoud")], ["max", t("hornMax")]], hornLevel(), (v) => {
+    store.set("horn", v);
+    buildSegs();
+    tone(880, 0.5, 0, 0.9);   // نسمعك الصوت الجديد فوراً
   });
   seg($("segErr"), [["now", t("errNow")], ["end", t("errEnd")]], errMode(), (v) => {
     store.set("errmode", v);
