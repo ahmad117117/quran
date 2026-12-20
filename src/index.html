@@ -30,6 +30,7 @@
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
     <symbol id="i-quiz" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 9l2 2 4-4M9 16h6"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/><circle cx="8" cy="15" r=".8"/><circle cx="12" cy="11" r=".8"/><circle cx="15" cy="13" r=".8"/><circle cx="20" cy="6" r=".8"/></symbol>
   </defs>
@@ -76,17 +77,36 @@
       <p class="hint" data-i="sabrIntro" style="margin:0"></p>
     </section>
     <section class="card">
+      <label class="lbl" data-i="sabrKindLbl"></label>
+      <nav id="segSabrKind" class="seg"></nav>
+      <small id="sabrKindHint"></small>
+    </section>
+    <section class="card">
       <label class="lbl" data-i="sabrScope"></label>
       <nav id="segSabrMode" class="seg"></nav>
       <div id="sabrJuz" class="sabr-pair">
         <label class="sabr-f"><span data-i="sabrFromJuz"></span><select id="sbJ1"></select></label>
         <label class="sabr-f"><span data-i="sabrToJuz"></span><select id="sbJ2"></select></label>
       </div>
-      <div id="sabrPages" class="sabr-pair" hidden>
-        <label class="sabr-f"><span data-i="sabrFromPage"></span><input id="sbP1" type="number" min="1" max="604" inputmode="numeric"></label>
-        <label class="sabr-f"><span data-i="sabrToPage"></span><input id="sbP2" type="number" min="1" max="604" inputmode="numeric"></label>
+      <div id="sabrSurahBox">
+        <label class="sabr-f"><span data-i="sabrSurah"></span><select id="sbSur"></select></label>
+      </div>
+      <div id="sabrPagesBox">
+        <label class="lbl sabr-sub" data-i="sabrPagesQ"></label>
+        <div class="sabr-pair">
+          <label class="sabr-f"><span data-i="sabrFromPage"></span><input id="sbP1" type="number" min="1" max="604" inputmode="numeric"></label>
+          <label class="sabr-f"><span data-i="sabrToPage"></span><input id="sbP2" type="number" min="1" max="604" inputmode="numeric"></label>
+        </div>
+        <small id="sabrPagesHint"></small>
       </div>
       <small id="sabrScopeInfo" style="display:block;margin-top:10px"></small>
+    </section>
+    <section class="card" id="sabrVoiceOpts">
+      <label class="lbl" data-i="sabrReciter"></label>
+      <select id="sbReciter" class="reciter"></select>
+      <label class="lbl sabr-sub" data-i="sabrQLen"></label>
+      <nav id="segSabrQLen" class="seg"></nav>
+      <small id="sabrQLenHint"></small>
     </section>
     <section class="card">
       <label class="lbl" data-i="sabrMist"></label>
@@ -112,11 +132,31 @@
       <button id="sabrEnd" type="button" class="danger" data-i="sabrEnd"></button>
     </div>
     <div class="sabr-track"><div id="sabrBar"></div></div>
-    <section class="card">
-      <span id="sabrKind" class="sabr-kind"></span>
-      <div id="sabrStem" class="sabr-stem" dir="rtl"></div>
+
+    <!-- سبر صوتي: الشيخ بيقرأ وإنت بتكمّل -->
+    <section id="sabrVoice" class="card sabr-voice" hidden>
+      <span class="sabr-kind" data-i="sabrVQ"></span>
+      <div id="sabrOrb" class="sabr-orb"><svg><use href="#i-speaker"/></svg></div>
+      <div id="sabrVState" class="sabr-vstate"></div>
+      <div id="sabrVText" class="sabr-stem" dir="rtl" hidden></div>
+      <div id="sabrVMeta" class="sabr-vmeta"></div>
+      <div class="sabr-track slim"><div id="sabrVBar"></div></div>
+      <div class="row-btns sabr-vbtns">
+        <button id="sabrReplay" type="button" data-i="sabrReplay"></button>
+        <button id="sabrDone" type="button" class="primary" data-i="sabrDone"></button>
+        <button id="sabrSkip" type="button" class="danger" data-i="sabrSkip"></button>
+      </div>
     </section>
-    <div id="sabrOpts"></div>
+
+    <!-- سبر اختيار من متعدد -->
+    <div id="sabrMcq">
+      <section class="card">
+        <span id="sabrKind" class="sabr-kind"></span>
+        <div id="sabrStem" class="sabr-stem" dir="rtl"></div>
+      </section>
+      <div id="sabrOpts"></div>
+    </div>
+
     <div id="sabrFb" class="sabr-fb" hidden></div>
     <button id="sabrNext" class="primary sabr-go" type="button" hidden></button>
   </div>

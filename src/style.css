@@ -349,3 +349,24 @@ body.picking { overflow:hidden; }
 .sabr-ra { font-family:"Quran", serif; font-size:calc(var(--size) * .7); line-height:2; padding:4px 8px; border-radius:10px; margin-top:4px; }
 .sabr-ra.bad { background:color-mix(in srgb, var(--bad) 14%, transparent); }
 .sabr-ra.good { background:var(--accent-soft); }
+
+/* السبر الصوتي */
+.sabr-sub { margin-top:14px; }
+#sabrSurahBox, #sabrPagesBox { margin-top:10px; }
+#sabrPagesBox .sabr-sub { margin-top:0; }
+.sabr-f select { appearance:auto; }
+#sabrVoiceOpts select.reciter { width:100%; }
+.sabr-voice { text-align:center; }
+.sabr-orb { width:96px; height:96px; margin:10px auto 6px; border-radius:50%; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent); transition:background .2s, color .2s; }
+.sabr-orb svg { width:44px; height:44px; }
+.sabr-orb.mic { background:var(--accent); color:#fff; animation:sabrPulse 1.5s ease-in-out infinite; }
+.sabr-orb.bad { background:color-mix(in srgb, var(--bad) 16%, transparent); color:var(--bad); }
+@keyframes sabrPulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow:0 0 0 20px transparent; } }
+@media (prefers-reduced-motion: reduce) { .sabr-orb.mic { animation:none; } }
+.sabr-vstate { font-size:18px; font-weight:700; margin:6px 0 4px; min-height:28px; }
+.sabr-vmeta { font-size:13px; color:var(--muted); margin-bottom:10px; min-height:18px; }
+.sabr-track.slim { height:4px; margin:0 0 14px; }
+#sabrVBar { height:100%; width:0; background:var(--accent); transition:width .25s; }
+.sabr-vbtns button { padding:10px 6px; font-size:14px; }
+.sabr-vbtns button[hidden] { display:none; }
+#sabrVText { font-size:calc(var(--size) * .85); margin-bottom:8px; }
