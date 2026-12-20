@@ -53,7 +53,11 @@ const STR = {
     hornTitle: "قوة صوت الصفارة", hornMid: "عادي", hornLoud: "عالي", hornMax: "أعلى شي",
     tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "بيفحص الفتحة والكسرة والضمة والشدة والمدود، حتى لو الكلمة صحيحة بحروفها. «الحركات» هو الأنسب للحفظ؛ «الحروف» بيضيف الحروف المتشابهة (س/ص، ت/ط...)؛ «كامل» بيضيف التجويد. التلوين البرتقالي = خطأ تشكيل.",
     tashOff: "مطفي", tashVowels: "الحركات", tashLetters: "+ الحروف", tashFull: "كامل",
-    tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق",
+    tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
+    tashLvlHint: "«حاد» بيلقط حركات أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» هو الإعداد الأصلي للمحرك. غيّر وجرّب بقراءتك.",
+    tashMaddDetail: (h, w) => `مدّيته ≈ ${h} حركة والمطلوب ${w}`, tashMissing: (x) => `نقصت: ${x}`, tashExtra: (x) => `زيادة: ${x}`, tashSwap: (got, want) => `قلت ${got} بدل ${want}`,
+    tashCount: (n) => `${n} ملاحظة تشكيل`,
+    pickFrom: "ابدأ من آية", pickTo: "وقّف عند آية", pickSearch: "ابحث…", pickNone: "ما في نتائج", tashNoVerifier: "كشف التشكيل متوقف: نموذج التحقق ما انحمّل (جرّب إعادة التشغيل مع النت)",
     sensTitle: "سرعة كشف الغلط",sensHint: "سريع: بيزمّر أول ما يشك. متوازن: بيزمّر لما يتأكد شوي. دقيق: بيزمّر بعد التأكيد الكامل، أبطأ وأضمن.",
     sensFast: "سريع", sensMid: "متوازن", sensSlow: "دقيق", sensSaved: "تم حفظ سرعة كشف الخطأ، وتُطبّق على جلسة التسميع التالية.", sensNext: "سيتم تطبيق السرعة الجديدة بعد إيقاف التسميع وبدء جلسة جديدة.",
     micFind: "ابحث بالقراءة", findListen: "اقرأ آية وبدي أدلّك عليها… (اضغط الزر للإلغاء)", findStopLbl: "إيقاف البحث", findPrep: "عم يجهز المحرك…",
@@ -111,7 +115,18 @@ const STR = {
     subCode: "اكتب بريدك وبنبعتلك كود للدخول", subSet: "آخر خطوة: اختار اسم وكلمة سر لحسابك", savePass: "حفظ ودخول",
     errEmail: "اكتب بريد إلكتروني صحيح", errCode: "الكود غلط أو انتهت صلاحيته", errNet: "ما في اتصال بالنت",
     errRate: "طلبات كتير. استنى شوي وجرّب من جديد", errSame: "كلمة السر الجديدة نفس القديمة",
-    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",
+    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",    navSabr: "السبر", sabrIntro: "اختار الجزء أو الصفحات وكم غلطة مسموحة، والتطبيق بيسألك أسئلة من حفظك وبيطلعلك النتيجة من ١٠٠.",
+    sabrScope: "المقطع المطلوب", sabrJuzMode: "أجزاء", sabrPagesMode: "صفحات", sabrFromJuz: "من جزء", sabrToJuz: "إلى جزء", sabrFromPage: "من صفحة", sabrToPage: "إلى صفحة",
+    sabrScopeInfo: (n) => `المقطع فيه ${num(n)} آية`, sabrMist: "عدد الأخطاء المسموحة", sabrMistHint: "إذا زادت أخطاءك عن هالرقم بتعتبر ما نجحت.",
+    sabrStop: "إنهاء السبر عند تجاوز الأخطاء", sabrStopHint: "بيوقف السبر أول ما تتجاوز الأخطاء المسموحة، والأسئلة الباقية بتنحسب غلط.",
+    sabrCount: "عدد الأسئلة", sabrStart: "ابدأ السبر", sabrErrFew: "المقطع قصير كتير، وسّع النطاق شوي",
+    sabrQNext: "شو الآية اللي بعد هالآية؟", sabrQPrev: "شو الآية اللي قبل هالآية؟", sabrQComplete: "كمّل الآية", sabrQSurah: "من أي سورة هالآية؟",
+    sabrQ: (i, n) => `السؤال ${num(i)} من ${num(n)}`, sabrMistCount: (w, a) => `الأخطاء: ${num(w)} / ${num(a)}`, sabrEnd: "إنهاء", sabrConfirmEnd: "تنهي السبر؟ ما رح تنحفظ النتيجة.",
+    sabrRight: "صح 👍", sabrWrong: "غلط ✗ — الجواب الصحيح بالأخضر", sabrOver: "تجاوزت الأخطاء المسموحة، انتهى السبر.", sabrNextQ: "السؤال التالي", sabrSeeResult: "شوف النتيجة",
+    sabrOutOf: "من ١٠٠", sabrPass: "ناجح 🎉", sabrFail: "ما نجحت، حاول مرة ثانية",
+    sabrStatRight: "صح", sabrStatWrong: "غلط", sabrStatSkipped: "ما انسأل", sabrStatAllowed: "المسموح",
+    sabrEarly: (n) => `توقف السبر قبل نهايته؛ ${num(n)} سؤال ما انسألوا وانحسبوا غلط.`,
+    sabrReview: "أسئلة غلطت فيها", sabrYourAns: "جوابك", sabrCorrectAns: "الصحيح", sabrAgain: "أعد السبر", sabrNew: "سبر جديد",
   },
   en: {
     app: "رتل مع الاغا", sub: "Recite from memory and get instant correction",
@@ -128,7 +143,11 @@ const STR = {
     hornTitle: "Alert volume", hornMid: "Normal", hornLoud: "Loud", hornMax: "Maximum",
     tashTitle: "Diacritics & pronunciation check",tashHint: "Checks fatha, kasra, damma, shadda and madd even when the word's letters are right. “Vowels” suits memorisation; “+ Letters” adds look-alike letters (s/ṣ, t/ṭ…); “Full” adds tajweed. Orange = pronunciation mistake.",
     tashOff: "Off", tashVowels: "Vowels", tashLetters: "+ Letters", tashFull: "Full",
-    tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake",
+    tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
+    tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” is the engine's own default. Try them with your recitation.",
+    tashMaddDetail: (h, w) => `held ≈ ${h} counts, needed ${w}`, tashMissing: (x) => `missing: ${x}`, tashExtra: (x) => `extra: ${x}`, tashSwap: (got, want) => `said ${got} instead of ${want}`,
+    tashCount: (n) => `${n} pronunciation note(s)`,
+    pickFrom: "Start from ayah", pickTo: "Stop at ayah", pickSearch: "Search…", pickNone: "No results", tashNoVerifier: "Diacritics check is off: the verifier model did not load (restart with internet)",
     sensTitle: "Mistake detection speed",sensHint: "Fast: alerts at the first doubt. Balanced: alerts once fairly sure. Precise: alerts only after full confirmation; slower but surer.",
     sensFast: "Fast", sensMid: "Balanced", sensSlow: "Precise", sensSaved: "Mistake detection speed saved and will apply to the next recitation session.", sensNext: "The new speed will apply after stopping and starting a new recitation session.",
     micFind: "Find by reciting", findListen: "Recite an ayah and I'll find it… (tap the button to cancel)", findStopLbl: "Stop search", findPrep: "Preparing the engine…",
@@ -185,7 +204,18 @@ const STR = {
     subCode: "Enter your email and we'll send you a sign-in code", subSet: "Last step: choose a name and a password", savePass: "Save and continue",
     errEmail: "Enter a valid email", errCode: "The code is wrong or has expired", errNet: "No internet connection",
     errRate: "Too many requests. Wait a bit and try again", errSame: "The new password is the same as the old one",
-    errDesktopOld: "Google sign-in on desktop needs the latest app version", errGTimeout: "Timed out. Please try again", errGCancel: "Google sign-in was cancelled. Try again",
+    errDesktopOld: "Google sign-in on desktop needs the latest app version", errGTimeout: "Timed out. Please try again", errGCancel: "Google sign-in was cancelled. Try again",    navSabr: "Quiz", sabrIntro: "Pick a juz or pages and how many mistakes are allowed. The app asks you questions and gives your score out of 100.",
+    sabrScope: "Section to be tested", sabrJuzMode: "Juz", sabrPagesMode: "Pages", sabrFromJuz: "From juz", sabrToJuz: "To juz", sabrFromPage: "From page", sabrToPage: "To page",
+    sabrScopeInfo: (n) => `This section has ${num(n)} ayahs`, sabrMist: "Mistakes allowed", sabrMistHint: "If your mistakes go over this number, you don't pass.",
+    sabrStop: "End the quiz when mistakes run out", sabrStopHint: "Stops as soon as you exceed the allowed mistakes; unanswered questions count as wrong.",
+    sabrCount: "Number of questions", sabrStart: "Start the quiz", sabrErrFew: "This section is too short, widen the range a bit",
+    sabrQNext: "Which ayah comes after this one?", sabrQPrev: "Which ayah comes before this one?", sabrQComplete: "Complete the ayah", sabrQSurah: "Which surah is this ayah from?",
+    sabrQ: (i, n) => `Question ${num(i)} of ${num(n)}`, sabrMistCount: (w, a) => `Mistakes: ${num(w)} / ${num(a)}`, sabrEnd: "End", sabrConfirmEnd: "End the quiz? The result won't be saved.",
+    sabrRight: "Correct 👍", sabrWrong: "Wrong ✗ — the right answer is in green", sabrOver: "You went over the allowed mistakes. The quiz is over.", sabrNextQ: "Next question", sabrSeeResult: "See the result",
+    sabrOutOf: "out of 100", sabrPass: "Passed 🎉", sabrFail: "Not passed, try again",
+    sabrStatRight: "Correct", sabrStatWrong: "Wrong", sabrStatSkipped: "Not asked", sabrStatAllowed: "Allowed",
+    sabrEarly: (n) => `The quiz stopped early; ${num(n)} question(s) were not asked and count as wrong.`,
+    sabrReview: "Questions you missed", sabrYourAns: "Your answer", sabrCorrectAns: "Correct", sabrAgain: "Retake", sabrNew: "New quiz",
   },
 };
 let lang = store.get("lang") === "en" ? "en" : "ar";
@@ -316,6 +346,13 @@ async function adminRequest(path = "", options = {}) {
       stats_unavailable: "تعذر قراءة إحصائيات الاستخدام. تحقق من ترحيل قاعدة البيانات.",
       app_stats_unavailable: "جدول أحداث التطبيق غير مهيأ بعد. نفّذ ترحيل app analytics وانشر وظائف Supabase.",
       admin_account_protected: "لا يمكن تعطيل حساب إداري.",
+      cannot_change_own_status: "ما بتقدر تعطّل حسابك أنت.",
+      user_not_found: "الحساب غير موجود.",
+      password_reset_failed: "تعذر إرسال رابط إعادة كلمة المرور.",
+      update_failed: "تعذر تغيير حالة الحساب.",
+      invalid_request: "طلب غير صالح.",
+      reset_failed: "تعذر تصفير الإحصائيات.",
+      server_error: "خطأ بالخادم. تأكد إنو آخر نسخة من وظائف Supabase منشورة (admin-api).",
     };
     throw new Error(messages[data.error] || `تعذر تنفيذ الطلب (${response.status}).`);
   }
@@ -438,6 +475,17 @@ async function loadAdminData() {
   }
 }
 $("adminRefresh").addEventListener("click", () => { void loadAdminData(); });
+$("adminReset").addEventListener("click", async () => {
+  if (!confirm("رح تنحذف كل إحصائيات التطبيق والموقع المسجلة (فتح التطبيق، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من الصفر.\nالحسابات نفسها ما بتتأثر.\nما في رجعة. كمّل؟")) return;
+  const btn = $("adminReset");
+  btn.disabled = true;
+  try {
+    const r = await adminRequest("", { method: "POST", body: JSON.stringify({ action: "reset_stats", confirm: "reset" }) });
+    await loadAdminData();
+    adminMsg(`تم التصفير: ${Number(r.deleted?.app_events || 0)} حدث تطبيق و ${Number(r.deleted?.site_events || 0)} حدث موقع انحذفوا. العدّ بدأ من جديد.`, "ok");
+  } catch (e) { adminMsg(e.message, "error"); }
+  finally { btn.disabled = false; }
+});
 $("adminPrev").addEventListener("click", () => { adminPage = Math.max(1, adminPage - 1); void loadAdminData(); });
 $("adminNext").addEventListener("click", () => { adminPage++; void loadAdminData(); });
 
@@ -473,9 +521,9 @@ function route() {
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/admin" ? "admin" : "home";
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
   if (screen === "admin" && !isAdminAccount()) { location.hash = ""; screen = "home"; view = null; }
-  for (const s of ["home", "downloads", "settings", "waqf", "reader", "admin"]) $(s).hidden = s !== screen;
+  for (const s of ["home", "downloads", "settings", "waqf", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -483,13 +531,14 @@ function route() {
   $("menuBtn").hidden = reading;
   document.body.classList.remove("menu");
   document.querySelectorAll("#drawer [data-go]").forEach((b) =>
-    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : screen === "admin" ? "#/admin" : "")));
+    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "admin" ? "لوحة الإدارة" : t("app");
+  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
   else if (screen === "waqf") renderWaqf();
+  else if (screen === "sabr") renderSabr();
   else if (screen === "admin") void loadAdminData();
 }
 
@@ -959,17 +1008,59 @@ const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
 const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "fast");   // الافتراضي: سريع (يردّ أول ما تغلط)
 // كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
 const PRON = {
-  vowels: ["short_vowel", "long_vowel", "vowel_length", "missing_shadda"],
-  letters: ["short_vowel", "long_vowel", "vowel_length", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
+  vowels: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda"],
+  letters: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
   full: undefined, // كل الأصناف
 };
 const tashMode = () => (["off", "vowels", "letters", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
-const policyFor = () => {
+// المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
+// فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
+// مستوى دقة التشكيل: slipNeed = كم لازم الصوت المسموع يتفوّق على المكتوب (الافتراضي 5)، minConf = حد ثقة التعرّف (الافتراضي 0.75).
+// "حاد" بيلقط أكثر (وممكن يغلّط أكثر)، "هادي" بيحكم بس لما يكون متأكد. العتبات هي نقطة بداية للمعايرة على جهازك.
+const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: {}, calm: { slipNeed: 6.5, minConf: 0.85 } };
+const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
+const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
+const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
   const m = tashMode();
-  if (m !== "off") p.pronunciation = m === "full" ? true : { classes: PRON[m] };
+  if (m !== "off" && hasVerifier(tilawa)) {
+    const lvl = TASH_LVL[tashLevel()];
+    p.pronunciation = m === "full" ? (Object.keys(lvl).length ? { ...lvl } : true) : { classes: PRON[m], ...lvl };
+  }
   return p;
 };
+// رموز المحرك: a/i/u حركات قصيرة، A/I/U مدود، ~ شدّة. بنقارن المكتوب بالمسموع ونحكي الفرق بالعربي.
+const PH_NAME = { a: "فتحة", i: "كسرة", u: "ضمة", A: "مد بالألف", I: "مد بالياء", U: "مد بالواو", "~": "شدّة" };
+const phName = (x) => [...x].map((c) => PH_NAME[c] || c).join(" ");
+function tashDetail(e) {
+  try {
+    if (e.madd) {
+      const { held, expected: ex, direction } = e.madd;
+      if (direction !== "short" || !Number.isFinite(held)) return "";
+      const want = ex.min === ex.max ? num(ex.min) : `${num(ex.min)}–${num(ex.max)}`;
+      return t("tashMaddDetail", num(Math.round(held * 10) / 10), want);
+    }
+    const a = e.expected, b = e.observed;
+    if (typeof a !== "string" || typeof b !== "string" || a === b) return "";
+    let pre = 0;
+    while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+    let suf = 0;
+    while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+    const want = a.slice(pre, a.length - suf), got = b.slice(pre, b.length - suf);
+    if (!want && !got) return "";
+    if (!got) return t("tashMissing", phName(want));
+    if (!want) return t("tashExtra", phName(got));
+    return t("tashSwap", phName(got), phName(want));
+  } catch { return ""; }
+}
+const TASH_BEEP = false;   // صفارة عند خطأ التشكيل (مطفية افتراضياً: الإشعار بصري برتقالي)
+const tashText = (cls, detail) => t(TASH_LABEL[cls] ?? "tashGeneric") + (detail ? ` — ${detail}` : "");
+function markTash(me, id, cls, el, detail = "") {
+  if (!el) return;
+  el.classList.add("tash");
+  el.title = tashText(cls, detail);
+  (me.tash ??= new Map()).set(id, el);
+}
 const PRON_CLASSES = new Set(["short_vowel", "long_vowel", "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]);
 const isPron = (c) => !!c && (PRON_CLASSES.has(c) || c.startsWith("consonant_"));
 const TASH_LABEL = { short_vowel: "tashShort", long_vowel: "tashLong", vowel_length: "tashLong", missing_shadda: "tashShadda", madd_natural: "tashMadd", ghunna: "tashGhunna", qalqalah: "tashQalqala", tafkheem: "tashTafkheem" };
@@ -1022,7 +1113,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const seg = segments[index];
   const session = tilawa.startMemorization(
     { surah: seg.surah, fromAyah, toAyah: seg.toAyah },
-    policyFor(),
+    policyFor(tilawa),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
   const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
@@ -1054,6 +1145,10 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       me.replay = null;
       // لما القارئ يعيد الآية: نشيل علامات "مشكوك فيها" القديمة (البرتقالية/المنقطة)، الأخطاء المؤكدة بتضل لحد ما يصححها المحرك.
       if (rewound) for (const [id, x] of mistakes) if (x?.classList.contains("warn") && !x.classList.contains("bad")) { x.classList.remove("warn"); mistakes.delete(id); }
+      if (rewound && me.tash) for (const [id, x] of me.tash) {
+        const [s2, a2, w2] = x.dataset.k.split(":").map(Number);
+        if (s2 === w.surah && (a2 > w.ayah || (a2 === w.ayah && w2 >= w.word))) { x.classList.remove("tash"); x.removeAttribute("title"); me.tash.delete(id); }
+      }
       me.drift = null;
       const el = wordEl(w);
       if (!el) return;
@@ -1076,6 +1171,18 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     } else if (e.type === "checker") {
       if (!inSeg(e.location, seg, fromAyah)) return;
       const el = wordEl(e.location);
+      // أحكام التشكيل/النطق بتجي من المحرك مرة وحدة: confirmed أو uncertain، وما بتتحوّل لـ resolved بعدين.
+      // قبل كانت بتمرّ على منطق أخطاء الحفظ، فكانت: بتتلوّن أحمر (bad) وتنحسب خطأ حفظ وتضل بعد ما القارئ يصحّح،
+      // وحكم uncertain كان يمسح علامة خطأ حفظ حقيقية عن نفس الكلمة. هلأ بنعالجها لحالها: برتقالي فقط.
+      if (isPron(e.errorClass)) {
+        if (e.state !== "confirmed") return;
+        const detail = tashDetail(e);
+        if (me.errMode === "end") { me.log.set(e.id, { state: "confirmed", pron: e.errorClass, detail, el }); return; }
+        markTash(me, e.id, e.errorClass, el, detail);
+        if (TASH_BEEP) alarm("normal");
+        if (run === me) setStatus(tashText(e.errorClass, detail));
+        return;
+      }
       // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
       if (me.errMode === "end") {
         me.log.set(e.id, { state: e.state, due: e.due === true, el });
@@ -1108,12 +1215,6 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         mistakes.delete(e.id);
         el?.classList.remove("bad", "warn");
       }
-      // أخطاء التشكيل/النطق: نلوّنها بلون مختلف (برتقالي) وبنكتب نوعها بالحالة
-      if (isPron(e.errorClass)) {
-        if (e.state === "confirmed") { el?.classList.add("tash"); if (el) el.title = t(TASH_LABEL[e.errorClass] ?? "tashGeneric"); }
-        else if (e.state === "resolved" || e.state === "uncertain") el?.classList.remove("tash");
-        if (run === me && e.state === "confirmed") { setStatus(t(TASH_LABEL[e.errorClass] ?? "tashGeneric")); return; }
-      }
       if (run === me) setStatus(t("listening", num(mistakes.size)));
     }
   });
@@ -1130,6 +1231,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   lockRange();
   $("mic").classList.add("on");
   setStatus(me.errMode === "end" ? t("listeningEnd") : t("listening", num(mistakes.size)));
+  if (tashMode() !== "off" && !hasVerifier(tilawa)) { console.warn("[tash] word verifier not loaded; pronunciation check disabled"); setStatus(t("tashNoVerifier")); }
   navigator.wakeLock?.request("screen").then((l) => { me.lock = l; }, () => {});
 }
 
@@ -1138,6 +1240,7 @@ function flushDeferred(me) {
   if (me.errMode !== "end" || !me.log?.size) return;
   let first = null;
   for (const [id, x] of me.log) {
+    if (x.pron) { markTash(me, id, x.pron, x.el, x.detail); continue; }
     if (!(x.state === "confirmed" || (x.state === "suspected" && x.due))) continue;
     me.mistakes.set(id, x.el);
     x.el?.classList.add("bad");
@@ -1171,7 +1274,8 @@ async function finish(me = run, completed = false) {
         return;
       } catch (e) { setStatus(t("err", e?.message || e)); }
     }
-    setStatus(me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean"));
+    const tn = me.tash?.size || 0;
+    setStatus((me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean")) + (tn ? ` · ${t("tashCount", num(tn))}` : ""));
   } finally {
     finishing = false;
     if (!run) $("mic").classList.remove("on");
@@ -1249,18 +1353,141 @@ async function dbDelete(rec, nums) {
   nums.forEach((n) => sizes.delete(n));
 }
 
+/* ---------- قائمة الاختيار (بدل قائمة المتصفح الافتراضية) ---------- */
+const normAr = (x) => String(x || "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
+let pickerCleanup = null;
+const closePicker = () => pickerCleanup?.();
+function openPicker({ title, items, value, grid = false, onPick }) {
+  closePicker();
+  const scrim = document.createElement("div");
+  scrim.className = "pick-scrim";
+  const sheet = document.createElement("div");
+  sheet.className = "pick-sheet";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", title);
+  const grab = document.createElement("div"); grab.className = "pick-grab";
+  const head = document.createElement("div"); head.className = "pick-head";
+  const h = document.createElement("h3"); h.textContent = title;
+  const x = document.createElement("button"); x.type = "button"; x.className = "pick-x"; x.textContent = "✕"; x.setAttribute("aria-label", "close");
+  head.append(h, x);
+  sheet.append(grab, head);
+  let search = null;
+  if (!grid && items.length > 8) {
+    search = document.createElement("input");
+    search.type = "search"; search.className = "pick-search"; search.placeholder = t("pickSearch");
+    search.autocomplete = "off"; search.setAttribute("aria-label", t("pickSearch"));
+    sheet.append(search);
+  }
+  const list = document.createElement("div");
+  list.className = "pick-list" + (grid ? " grid" : "");
+  list.setAttribute("role", "listbox");
+  const empty = document.createElement("div"); empty.className = "pick-empty"; empty.textContent = t("pickNone"); empty.hidden = true;
+  const rows = items.map((it) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pick-item" + (String(it.value) === String(value) ? " on" : "");
+    b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(it.value) === String(value));
+    if (grid) b.textContent = it.label;
+    else {
+      if (it.ico) { const i = document.createElement("span"); i.className = "pi-ico"; i.textContent = it.ico; b.append(i); }
+      const tx = document.createElement("span"); tx.className = "pi-txt";
+      const n = document.createElement("b"); n.textContent = it.label; tx.append(n);
+      if (it.sub) { const sm = document.createElement("small"); sm.textContent = it.sub; tx.append(sm); }
+      const ok = document.createElement("span"); ok.className = "pi-ok"; ok.textContent = "✓";
+      b.append(tx, ok);
+    }
+    b.onclick = () => { closePicker(); onPick(it.value); };
+    list.append(b);
+    return { it, b, hay: normAr(`${it.label} ${it.search || ""}`) };
+  });
+  list.append(empty);
+  sheet.append(list);
+  if (search) search.oninput = () => {
+    const q = normAr(search.value.trim());
+    let n = 0;
+    for (const r of rows) { const show = !q || r.hay.includes(q); r.b.hidden = !show; if (show) n++; }
+    empty.hidden = n > 0;
+  };
+  const onKey = (e) => { if (e.key === "Escape") closePicker(); };
+  let closed = false;
+  pickerCleanup = () => {
+    if (closed) return;
+    closed = true; pickerCleanup = null;
+    document.removeEventListener("keydown", onKey);
+    document.body.classList.remove("picking");
+    scrim.classList.remove("open"); sheet.classList.remove("open");
+    setTimeout(() => { scrim.remove(); sheet.remove(); }, 220);
+  };
+  scrim.onclick = x.onclick = closePicker;
+  document.addEventListener("keydown", onKey);
+  document.body.classList.add("picking");
+  document.body.append(scrim, sheet);
+  requestAnimationFrame(() => {
+    scrim.classList.add("open"); sheet.classList.add("open");
+    const on = list.querySelector(".on");
+    if (on) list.scrollTop = on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2;
+    if (search && matchMedia("(pointer:fine)").matches) search.focus();
+  });
+}
+function bindRangePicker(id, titleKey) {
+  const sel = $(id);
+  sel.closest(".rpill")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (sel.disabled) return;
+    const items = Array.from(sel.options, (o) => ({ value: o.value, label: o.textContent }));
+    openPicker({
+      title: t(titleKey), items, value: sel.value,
+      grid: items.every((i) => i.label.length <= 4),
+      onPick: (v) => { sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true })); },
+    });
+  });
+}
+bindRangePicker("rFrom", "pickFrom");
+bindRangePicker("rTo", "pickTo");
+
 /* ---------- القرّاء ---------- */
 const currentReciter = () => (RECITERS.some((r) => r[0] === store.get("reciter")) ? store.get("reciter") : RECITERS[0][0]);
+const reciterName = (r) => (lang === "ar" ? r[1] : r[2]);
+function syncReciterBtn(sel) {
+  const b = sel._btn;
+  if (!b) return;
+  const r = RECITERS.find((x) => x[0] === currentReciter());
+  const name = r ? reciterName(r) : "";
+  b.querySelector(".pb-name").textContent = name;
+  b.querySelector(".pb-ico").textContent = [...name][0] || "";
+  b.setAttribute("aria-label", `${t("reciter")}: ${name}`);
+}
+function enhanceReciter(sel) {
+  if (!sel._btn) {
+    sel.style.display = "none"; sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "reciter pickbtn";
+    b.innerHTML = '<span class="pb-ico" aria-hidden="true"></span><span class="pb-name"></span><svg class="pb-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    b.onclick = openReciterPicker;
+    sel.after(b);
+    sel._btn = b;
+  }
+  syncReciterBtn(sel);
+}
+function openReciterPicker() {
+  openPicker({
+    title: t("reciter"),
+    value: currentReciter(),
+    items: RECITERS.map((r) => ({ value: r[0], label: reciterName(r), sub: lang === "ar" ? r[2] : r[1], ico: [...reciterName(r)][0], search: `${r[1]} ${r[2]}` })),
+    onPick: setReciter,
+  });
+}
 function fillReciters() {
   document.querySelectorAll("select.reciter").forEach((sel) => {
     sel.replaceChildren(...RECITERS.map(([id, ar, en]) => new Option(lang === "ar" ? ar : en, id)));
     sel.value = currentReciter();
     sel.onchange = () => setReciter(sel.value);
+    enhanceReciter(sel);
   });
 }
 function setReciter(id) {
   store.set("reciter", id);
-  document.querySelectorAll("select.reciter").forEach((s) => { s.value = id; });
+  document.querySelectorAll("select.reciter").forEach((s) => { s.value = id; syncReciterBtn(s); });
   stopPlay();
   refreshDlBtn();
   if (screen === "downloads") renderDownloads();
@@ -1563,6 +1790,11 @@ function buildSegs() {
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
+  seg($("segTashLvl"), [["sharp", t("tashLvlSharp")], ["normal", t("tashLvlNormal")], ["calm", t("tashLvlCalm")]], tashLevel(), (v) => {
+    store.set("tashlvl", v);
+    buildSegs();
+    setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
   seg($("segHorn"), [["mid", t("hornMid")], ["loud", t("hornLoud")], ["max", t("hornMax")]], hornLevel(), (v) => {
     store.set("horn", v);
     buildSegs();
@@ -1645,6 +1877,229 @@ document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () =
 $("menuBtn").onclick = () => document.body.classList.add("menu");
 $("scrim").onclick = () => document.body.classList.remove("menu");
 addEventListener("hashchange", () => { if (finder) stopFind(); finish(); stopPlay(); route(); });
+
+/* ---------- السبر (اختبار الحفظ) ---------- */
+const SABR_DEF = { mode: "juz", j1: 1, j2: 1, p1: 1, p2: 5, mist: 2, count: 10, stop: true };
+const sabrCfg = (() => { let o = {}; try { o = JSON.parse(store.get("sabr")) || {}; } catch {} return { ...SABR_DEF, ...o }; })();
+const sabrSave = () => store.set("sabr", JSON.stringify(sabrCfg));
+const clampInt = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+sabrCfg.j1 = clampInt(sabrCfg.j1, 1, 30, 1); sabrCfg.j2 = clampInt(sabrCfg.j2, 1, 30, 1);
+sabrCfg.p1 = clampInt(sabrCfg.p1, 1, 604, 1); sabrCfg.p2 = clampInt(sabrCfg.p2, 1, 604, 5);
+let sabr = { phase: "setup" };   // setup | quiz | result
+
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const SABR_OPT_WORDS = 10, SABR_STEM_WORDS = 22;
+const headText = (ws, n) => (ws.length > n ? ws.slice(0, n).join(" ") + " …" : ws.join(" "));
+const tailText = (ws, n) => (ws.length > n ? "… " + ws.slice(-n).join(" ") : ws.join(" "));
+const wordsKey = (ws) => norm(ws.slice(0, SABR_OPT_WORDS).join(" ")).replace(/[\u06D6-\u06ED]/g, "");
+
+function sabrRange() {   // [من، إلى) بفهرس الآيات العام
+  if (sabrCfg.mode === "juz") {
+    const a = Math.min(sabrCfg.j1, sabrCfg.j2), b = Math.max(sabrCfg.j1, sabrCfg.j2);
+    return [data.juz[a - 1] - 1, b < 30 ? data.juz[b] - 1 : ayahs.length];
+  }
+  const a = Math.min(sabrCfg.p1, sabrCfg.p2), b = Math.max(sabrCfg.p1, sabrCfg.p2);
+  return [data.pages[a - 1] - 1, data.pages[b] - 1];
+}
+
+// خيارات خاطئة بطول قريب من الصحيح حتى ما يكون الطول دليل على الجواب
+function pickWrong(correct, base, wordsOf, n = 3) {
+  const ck = wordsKey(correct);
+  const run = (cands) => {
+    const seen = new Set([ck]), out = [];
+    const list = shuffle(cands).map(wordsOf).filter((w) => w && w.length >= 2);
+    list.sort((x, y) => Math.abs(x.length - correct.length) - Math.abs(y.length - correct.length));
+    for (const w of shuffle(list.slice(0, 16))) {
+      const k = wordsKey(w);
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(w);
+      if (out.length === n) break;
+    }
+    return out;
+  };
+  let out = run(base);
+  if (out.length < n) out = run(Array.from({ length: 150 }, () => Math.floor(Math.random() * ayahs.length)));
+  return out.length === n ? out : null;
+}
+
+function sabrMake(kind, i, pool) {
+  const v = ayahs[i];
+  const others = pool.filter((j) => j !== i);
+  const ref = `${sname(v.s)} · ${num(v.a)}`;
+  const build = (stem, correct, wrongs) => ({
+    kind, stem, ref, pick: null,
+    opts: shuffle([{ text: headText(correct, SABR_OPT_WORDS), ok: true }, ...wrongs.map((w) => ({ text: headText(w, SABR_OPT_WORDS), ok: false }))]),
+  });
+  if (kind === "next" || kind === "prev") {
+    const target = ayahs[kind === "next" ? i + 1 : i - 1].words;
+    const w = pickWrong(target, others, (j) => ayahs[j].words);
+    return w && build(kind === "next" ? tailText(v.words, SABR_STEM_WORDS) : headText(v.words, SABR_STEM_WORDS), target, w);
+  }
+  if (kind === "complete") {
+    const k = Math.ceil(v.words.length / 2);
+    const tailOf = (ws) => ws.slice(Math.ceil(ws.length / 2));
+    const correct = v.words.slice(k);
+    const w = pickWrong(correct, others, (j) => tailOf(ayahs[j].words));
+    return w && build(tailText(v.words.slice(0, k), 14), correct, w);
+  }
+  // surah
+  const inRange = [...new Set(pool.map((j) => ayahs[j].s))].filter((s) => s !== v.s);
+  const rest = Array.from({ length: 114 }, (_, k) => k + 1).filter((s) => s !== v.s && !inRange.includes(s));
+  const wrong = [...shuffle(inRange), ...shuffle(rest)].slice(0, 3);
+  return {
+    kind, stem: headText(v.words, SABR_STEM_WORDS), ref, pick: null,
+    opts: shuffle([{ text: sname(v.s), ok: true }, ...wrong.map((s) => ({ text: sname(s), ok: false }))]),
+  };
+}
+
+function sabrBuild(a, b, count) {
+  const pool = Array.from({ length: b - a }, (_, k) => a + k);
+  const multi = new Set(pool.map((i) => ayahs[i].s)).size > 1;
+  const qs = [];
+  for (const i of shuffle(pool)) {
+    if (qs.length >= count) break;
+    const v = ayahs[i], kinds = [];
+    if (i + 1 < b && ayahs[i + 1].s === v.s) kinds.push("next", "next");
+    if (i - 1 >= a && ayahs[i - 1].s === v.s) kinds.push("prev");
+    if (v.words.length >= 6) kinds.push("complete", "complete");
+    if (multi && v.words.length >= 3) kinds.push("surah");
+    if (!kinds.length) continue;
+    const q = sabrMake(kinds[Math.floor(Math.random() * kinds.length)], i, pool);
+    if (q) qs.push(q);
+  }
+  return qs;
+}
+
+/* الإعداد */
+function sabrReadScope() {
+  if (sabrCfg.mode === "juz") { sabrCfg.j1 = clampInt($("sbJ1").value, 1, 30, 1); sabrCfg.j2 = clampInt($("sbJ2").value, 1, 30, 1); }
+  else { sabrCfg.p1 = clampInt($("sbP1").value, 1, 604, 1); sabrCfg.p2 = clampInt($("sbP2").value, 1, 604, 1); }
+  sabrSave();
+  const [a, b] = sabrRange();
+  $("sabrScopeInfo").textContent = t("sabrScopeInfo", b - a);
+}
+function sabrSetup() {
+  seg($("segSabrMode"), [["juz", t("sabrJuzMode")], ["pages", t("sabrPagesMode")]], sabrCfg.mode, (v) => { sabrCfg.mode = v; sabrSave(); sabrSetup(); });
+  seg($("segSabrMist"), [0, 1, 2, 3, 5].map((n) => [n, num(n)]), sabrCfg.mist, (v) => { sabrCfg.mist = v; sabrSave(); sabrSetup(); });
+  seg($("segSabrCount"), [5, 10, 20, 30].map((n) => [n, num(n)]), sabrCfg.count, (v) => { sabrCfg.count = v; sabrSave(); sabrSetup(); });
+  $("sabrJuz").hidden = sabrCfg.mode !== "juz";
+  $("sabrPages").hidden = sabrCfg.mode !== "pages";
+  for (const [id, k] of [["sbJ1", "j1"], ["sbJ2", "j2"]]) {
+    $(id).replaceChildren(...Array.from({ length: 30 }, (_, n) => new Option(`${t("juzWord")} ${num(n + 1)}`, n + 1)));
+    $(id).value = sabrCfg[k];
+  }
+  $("sbP1").value = sabrCfg.p1;
+  $("sbP2").value = sabrCfg.p2;
+  $("sabrStop").checked = !!sabrCfg.stop;
+  $("sabrSetMsg").textContent = "";
+  sabrReadScope();
+}
+for (const id of ["sbJ1", "sbJ2", "sbP1", "sbP2"]) { $(id).onchange = sabrReadScope; $(id).oninput = sabrReadScope; }
+$("sabrStop").onchange = (e) => { sabrCfg.stop = e.target.checked; sabrSave(); };
+function sabrStartQuiz() {
+  sabrReadScope();
+  const [a, b] = sabrRange();
+  const qs = sabrBuild(a, b, sabrCfg.count);
+  if (!qs.length) { $("sabrSetMsg").textContent = t("sabrErrFew"); return; }
+  sabr = { phase: "quiz", qs, i: 0, right: 0, wrong: 0, over: false };
+  renderSabr();
+}
+$("sabrStart").onclick = sabrStartQuiz;
+$("sabrAgain").onclick = sabrStartQuiz;
+$("sabrNew").onclick = () => { sabr = { phase: "setup" }; renderSabr(); };
+$("sabrEnd").onclick = () => { if (confirm(t("sabrConfirmEnd"))) { sabr = { phase: "setup" }; renderSabr(); } };
+
+/* الأسئلة */
+function sabrShowQ() {
+  const q = sabr.qs[sabr.i], n = sabr.qs.length, answered = q.pick != null;
+  $("sabrProg").textContent = t("sabrQ", sabr.i + 1, n);
+  $("sabrMistTxt").textContent = t("sabrMistCount", sabr.wrong, sabrCfg.mist);
+  $("sabrMistTxt").classList.toggle("warn", sabr.wrong > sabrCfg.mist);
+  $("sabrBar").style.width = `${((sabr.i + (answered ? 1 : 0)) / n) * 100}%`;
+  $("sabrKind").textContent = t({ next: "sabrQNext", prev: "sabrQPrev", complete: "sabrQComplete", surah: "sabrQSurah" }[q.kind]);
+  $("sabrStem").textContent = q.stem;
+  const box = $("sabrOpts");
+  box.classList.toggle("done", answered);
+  box.classList.toggle("surah", q.kind === "surah");
+  box.replaceChildren(...q.opts.map((o, k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sabr-opt";
+    b.dir = "rtl";
+    b.textContent = o.text;
+    if (answered) {
+      if (o.ok) b.classList.add("good");
+      else if (k === q.pick) b.classList.add("wrong");
+    }
+    b.onclick = () => sabrAnswer(k);
+    return b;
+  }));
+  const fb = $("sabrFb");
+  fb.hidden = !answered;
+  $("sabrNext").hidden = !answered;
+  if (answered) {
+    const ok = q.opts[q.pick].ok;
+    fb.className = `sabr-fb ${ok ? "ok" : "bad"}`;
+    fb.textContent = `${t(ok ? "sabrRight" : "sabrWrong")}${sabr.over && !ok ? `\n${t("sabrOver")}` : ""}\n📖 ${q.ref}`;
+    $("sabrNext").textContent = t(sabr.over || sabr.i === n - 1 ? "sabrSeeResult" : "sabrNextQ");
+  }
+}
+function sabrAnswer(k) {
+  const q = sabr.qs[sabr.i];
+  if (q.pick != null) return;
+  q.pick = k;
+  if (q.opts[k].ok) sabr.right++;
+  else {
+    sabr.wrong++;
+    if (sabrCfg.stop && sabr.wrong > sabrCfg.mist) sabr.over = true;
+  }
+  sabrShowQ();
+}
+$("sabrNext").onclick = () => {
+  if (sabr.over || sabr.i >= sabr.qs.length - 1) sabr.phase = "result"; else sabr.i++;
+  scrollTo(0, 0);
+  renderSabr();
+};
+
+/* النتيجة */
+function sabrShowResult() {
+  const n = sabr.qs.length;
+  const skipped = sabr.qs.filter((q) => q.pick == null).length;
+  const percent = Math.round((sabr.right / n) * 100);
+  const passed = sabr.wrong + skipped <= sabrCfg.mist && !sabr.over;
+  $("sabrPct").textContent = num(percent);
+  $("sabrRing").style.setProperty("--p", percent);
+  $("sabrRing").classList.toggle("fail", !passed);
+  $("sabrVerdict").textContent = t(passed ? "sabrPass" : "sabrFail");
+  $("sabrVerdict").className = passed ? "ok" : "bad";
+  const stat = (label, val) => { const d = document.createElement("div"); const b = document.createElement("b"); const s = document.createElement("span"); b.textContent = num(val); s.textContent = label; d.append(b, s); return d; };
+  const stats = [stat(t("sabrStatRight"), sabr.right), stat(t("sabrStatWrong"), sabr.wrong), stat(t("sabrStatAllowed"), sabrCfg.mist)];
+  if (skipped) stats.splice(2, 0, stat(t("sabrStatSkipped"), skipped));
+  $("sabrStats").replaceChildren(...stats);
+  $("sabrEarly").hidden = !skipped;
+  if (skipped) $("sabrEarly").textContent = t("sabrEarly", skipped);
+  const missed = sabr.qs.filter((q) => q.pick != null && !q.opts[q.pick].ok);
+  $("sabrReviewBox").hidden = !missed.length;
+  $("sabrReview").replaceChildren(...missed.map((q) => {
+    const d = document.createElement("div");
+    d.className = "card sabr-rv";
+    const add = (cls, text) => { const e = document.createElement("div"); e.className = cls; e.textContent = text; d.append(e); return e; };
+    add("sabr-rk", `${t({ next: "sabrQNext", prev: "sabrQPrev", complete: "sabrQComplete", surah: "sabrQSurah" }[q.kind])} · ${q.ref}`);
+    add("sabr-rq", q.stem).dir = "rtl";
+    add("sabr-ra bad", `${t("sabrYourAns")}: ${q.opts[q.pick].text}`).dir = "rtl";
+    add("sabr-ra good", `${t("sabrCorrectAns")}: ${q.opts.find((o) => o.ok).text}`).dir = "rtl";
+    return d;
+  }));
+}
+
+function renderSabr() {
+  $("sabrSetup").hidden = sabr.phase !== "setup";
+  $("sabrQuiz").hidden = sabr.phase !== "quiz";
+  $("sabrResult").hidden = sabr.phase !== "result";
+  if (sabr.phase === "setup") sabrSetup();
+  else if (sabr.phase === "quiz") sabrShowQ();
+  else sabrShowResult();
+}
 
 /* ---------- الحساب وتسجيل الدخول (Supabase: كود تحقق + كلمة سر + جوجل) ---------- */
 let step = "login";      // login | email | code | set

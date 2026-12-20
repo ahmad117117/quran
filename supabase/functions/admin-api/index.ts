@@ -1,8 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const URL = Deno.env.get("SUPABASE_URL")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
-const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// ملاحظة: كان الاسم URL فيخفي الكلاس العام URL، فـ new URL(req.url) كانت تفشل وتطلع server_error 500.
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ADMINS = new Set(["shrktalagha1@gmail.com", "ahmad117ndnd@gmail.com"]);
 const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
 const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
@@ -53,13 +54,13 @@ Deno.serve(async (req) => {
     const jwt = auth.replace(/^Bearer\s+/i, "");
     if (!jwt) return reply({ error: "unauthorized" }, 401, origin);
 
-    const authClient = createClient(URL, ANON, { auth: { persistSession: false } });
+    const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
     const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
     if (identityError || !identity.user?.email || !identity.user.email_confirmed_at || !ADMINS.has(identity.user.email.toLowerCase())) {
       return reply({ error: "forbidden" }, 403, origin);
     }
 
-    const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
+    const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
     if (req.method === "GET") {
       const url = new URL(req.url);
       const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1)));
@@ -97,6 +98,14 @@ Deno.serve(async (req) => {
       });
       if (error) return reply({ error: "password_reset_failed" }, 500, origin);
       return reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action === "reset_stats") {
+      if (body.confirm !== "reset") return reply({ error: "invalid_request" }, 400, origin);
+      const appDel = await db.from("app_events").delete({ count: "exact" }).gte("id", 0);
+      const siteDel = await db.from("site_events").delete({ count: "exact" }).gte("id", 0);
+      if (appDel.error || siteDel.error) return reply({ error: "reset_failed" }, 500, origin);
+      return reply({ ok: true, deleted: { app_events: appDel.count ?? 0, site_events: siteDel.count ?? 0 } }, 200, origin);
     }
 
     if (body?.action !== "set_user_status" || typeof body.user_id !== "string" ||

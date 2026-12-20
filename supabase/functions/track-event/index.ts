@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const URL = Deno.env.get("SUPABASE_URL")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
-const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
 const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
 function corsHeaders(origin: string) {
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     const event_type = body?.event_type;
     const platform = body?.platform;
     const version = String(body?.version || "unknown").slice(0, 40);
-    const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
+    const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
     if (scope === "app") {
       const allowedEvents = ["app_open", "login_success", "logout", "app_exit", "app_background"];
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       const auth = req.headers.get("Authorization") || "";
       const jwt = auth.replace(/^Bearer\s+/i, "");
       if (!jwt) return reply({ error: "unauthorized" }, 401, origin);
-      const authClient = createClient(URL, ANON, { auth: { persistSession: false } });
+      const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
       const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
       if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
       const { error } = await db.from("app_events").insert({
