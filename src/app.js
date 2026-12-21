@@ -131,9 +131,9 @@ const STR = {
     sabrKindVoiceHint: "الشيخ بيقرأ آية وإنت بتكمّل بصوتك. بدك مايك.", sabrKindMcqHint: "أسئلة بأجوبة تختار منها، بدون مايك.",
     sabrSurahMode: "سورة", sabrSurah: "اختار السورة", sabrPagesQ: "من أي صفحة لأي صفحة؟",
     sabrPagesHint: (lo, hi) => `الصفحات المتاحة: من ${lo} إلى ${hi}. اتركها متل ما هي لتشمل كل الأجزاء المختارة.`,
-    sabrReciter: "الشيخ (القارئ)", sabrQLen: "طول السؤال",
-    sabrQShort: "قصير", sabrQMid: "متوسط", sabrQLong: "طويل",
-    sabrQLenHint: (k) => ({ short: "بعد ما الشيخ يقرأ، بتكمّل حوالي نص صفحة.", mid: "بعد ما الشيخ يقرأ، بتكمّل حوالي تلت أرباع الصفحة.", long: "بعد ما الشيخ يقرأ، بتكمّل صفحة كاملة تقريباً." })[k],
+    sabrReciter: "الشيخ (القارئ)", sabrQLen: "مستوى الصعوبة",
+    sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
+    sabrQLenHint: (k) => ({ short: "بعد ما الشيخ يقرأ، بتكمّل حوالي ٤ إلى ٥ أسطر.", mid: "بعد ما الشيخ يقرأ، بتكمّل من نص صفحة لتلت أرباع الصفحة.", long: "بعد ما الشيخ يقرأ، بتكمّل صفحة أو أكتر (لحد صفحة ونص)." })[k],
     sabrPrepMic: "عم نجهّز المايك…", sabrVQ: "الشيخ بيقرأ وإنت كمّل",
     sabrVLoad: "عم نجهّز المحرك…", sabrVPrompt: "🎧 اسمع الشيخ…", sabrVListen: "🎤 كمّل القراءة", sabrVEnded: "خلص السؤال",
     sabrVMeta: (w) => `المطلوب تقرأ حوالي ${num(w)} كلمة`,
@@ -238,9 +238,9 @@ const STR = {
     sabrKindVoiceHint: "The Sheikh recites an ayah and you continue aloud. Needs a microphone.", sabrKindMcqHint: "Questions with answers to pick from, no microphone.",
     sabrSurahMode: "Surah", sabrSurah: "Choose the surah", sabrPagesQ: "From which page to which page?",
     sabrPagesHint: (lo, hi) => `Available pages: ${lo} to ${hi}. Leave as is to cover all the chosen juz.`,
-    sabrReciter: "Sheikh (reciter)", sabrQLen: "Question length",
-    sabrQShort: "Short", sabrQMid: "Medium", sabrQLong: "Long",
-    sabrQLenHint: (k) => ({ short: "After the Sheikh recites, you continue about half a page.", mid: "After the Sheikh recites, you continue about three quarters of a page.", long: "After the Sheikh recites, you continue about a full page." })[k],
+    sabrReciter: "Sheikh (reciter)", sabrQLen: "Difficulty",
+    sabrQShort: "Easy", sabrQMid: "Medium", sabrQLong: "Hard",
+    sabrQLenHint: (k) => ({ short: "After the Sheikh recites, you continue about 4 to 5 lines.", mid: "After the Sheikh recites, you continue half to three quarters of a page.", long: "After the Sheikh recites, you continue a page or more (up to a page and a half)." })[k],
     sabrPrepMic: "Preparing the microphone…", sabrVQ: "The Sheikh recites, you continue",
     sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", sabrVEnded: "Question finished",
     sabrVMeta: (w) => `You need to recite about ${num(w)} words`,
@@ -1918,7 +1918,7 @@ addEventListener("hashchange", () => { if (finder) stopFind(); finish(); stopPla
 const SABR_DEF = { kind: "voice", mode: "juz", j1: 1, j2: 1, p1: 0, p2: 0, sur: 1, mist: 2, count: 5, qlen: "mid", stop: true };
 const SABR_MIST = [0, 1, 2, 3, 4, 5, 6, 7];      // الأخطاء المسموحة: لحد 7
 const SABR_COUNTS = [3, 5, 10, 20, 30];           // عدد الأسئلة: من 3
-const SABR_QLEN = { short: 0.5, mid: 0.75, long: 1 };   // طول السؤال بالنسبة لصفحة كاملة
+const SABR_QLEN = { short: [0.27, 0.35], mid: [0.5, 0.75], long: [1, 1.5] };   // مستوى الصعوبة = كم بتقرأ بعد الشيخ، كنسبة من صفحة (سهل ٤-٥ أسطر، متوسط نص-تلت أرباع، صعب صفحة وفوق)
 const sabrCfg = (() => { let o = {}; try { o = JSON.parse(store.get("sabr2")) || {}; } catch {} return { ...SABR_DEF, ...o }; })();
 const sabrSave = () => store.set("sabr2", JSON.stringify(sabrCfg));
 const clampInt = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -2028,7 +2028,8 @@ function sabrBuild(a, b, count) {
 /* ===== سبر صوتي: الشيخ بيقرأ آية وإنت بتكمّل ===== */
 // كل سؤال: آية (أو آيتين إذا قصيرة) بصوت الشيخ، وبعدها بتكمّل لحد ما يوصل طول المطلوب (نص صفحة / تلت أرباع / صفحة)
 function sabrVoiceBuild(a, b, count, qlen) {
-  const target = WORDS_PER_PAGE * SABR_QLEN[qlen];
+  const [lo, hi] = SABR_QLEN[qlen];
+  const rndTarget = () => WORDS_PER_PAGE * (lo + Math.random() * (hi - lo));   // طول عشوائي ضمن حدود المستوى لكل سؤال
   const qs = [], used = [];
   const overlaps = (x, y) => used.some(([p, q]) => x <= q && y >= p);
   const make = (i, minWords, target) => {
@@ -2057,10 +2058,11 @@ function sabrVoiceBuild(a, b, count, qlen) {
   };
   const pool = Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
   // المحاولة الأولى: طول كامل. إذا النطاق صغير وما كفى لعدد الأسئلة، بنقصّر الأسئلة شوي ليطلع العدد المطلوب.
-  for (const [tg, minWords] of [[target, target * 0.8], [target, 0], [target * 0.5, 0], [target * 0.25, 0]]) {
+  for (const [mul, minF] of [[1, 0.8], [1, 0], [0.5, 0], [0.25, 0]]) {
     for (const i of shuffle(pool)) {
       if (qs.length >= count) break;
-      const q = make(i, minWords, tg);
+      const tg = rndTarget() * mul;
+      const q = make(i, tg * minF, tg);
       if (q) qs.push(q);
     }
     if (qs.length >= count) break;
