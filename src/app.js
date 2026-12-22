@@ -119,13 +119,13 @@ const STR = {
     sabrScope: "المقطع المطلوب", sabrJuzMode: "أجزاء", sabrPagesMode: "صفحات", sabrFromJuz: "من جزء", sabrToJuz: "إلى جزء", sabrFromPage: "من صفحة", sabrToPage: "إلى صفحة",
     sabrScopeInfo: (n, p1, p2) => `المقطع فيه ${num(n)} آية · من صفحة ${p1} إلى صفحة ${p2}`, sabrMist: "عدد الأخطاء المسموحة", sabrMistHint: "إذا زادت أخطاءك عن هالرقم بتعتبر ما نجحت.",
     sabrStop: "إنهاء السبر عند تجاوز الأخطاء", sabrStopHint: "بيوقف السبر أول ما تتجاوز الأخطاء المسموحة، والأسئلة الباقية بتنحسب غلط.",
-    sabrCount: "عدد الأسئلة", sabrStart: "ابدأ السبر", sabrErrFew: "المقطع قصير كتير، وسّع النطاق شوي",
-    sabrQNext: "شو الآية اللي بعد هالآية؟", sabrQPrev: "شو الآية اللي قبل هالآية؟", sabrQComplete: "كمّل الآية", sabrQSurah: "من أي سورة هالآية؟",
+    sabrCount: "عدد الأسئلة", sabrStart: "ابدأ السبر", sabrErrFew: "المقطع قصير جداً، يُرجى توسيع النطاق",
+    sabrQNext: "ما الآية التي تلي هذه الآية؟", sabrQPrev: "ما الآية التي تسبق هذه الآية؟", sabrQComplete: "كمّل الآية", sabrQSurah: "من أي سورة هالآية؟",
     sabrQ: (i, n) => `السؤال ${num(i)} من ${num(n)}`, sabrMistCount: (w, a) => `الأخطاء: ${num(w)} / ${num(a)}`, sabrEnd: "إنهاء", sabrConfirmEnd: "تنهي السبر؟ ما رح تنحفظ النتيجة.",
-    sabrRight: "صح 👍", sabrWrong: "غلط ✗ — الجواب الصحيح بالأخضر", sabrOver: "تجاوزت الأخطاء المسموحة، انتهى السبر.", sabrNextQ: "السؤال التالي", sabrSeeResult: "شوف النتيجة",
-    sabrOutOf: "من ١٠٠", sabrPass: "ناجح 🎉", sabrFail: "ما نجحت، حاول مرة ثانية",
+    sabrRight: "إجابة صحيحة", sabrWrong: "إجابة غير صحيحة — الإجابة الصحيحة باللون الأخضر", sabrOver: "تجاوزت الأخطاء المسموحة، انتهى السبر.", sabrNextQ: "السؤال التالي", sabrSeeResult: "شوف النتيجة",
+    sabrOutOf: "من ١٠٠", sabrPass: "اجتزتَ الاختبار بنجاح", sabrFail: "لم تجتز الاختبار، يُرجى المحاولة مرة أخرى",
     sabrStatRight: "صح", sabrStatWrong: "غلط", sabrStatSkipped: "ما انسأل", sabrStatAllowed: "المسموح",
-    sabrEarly: (n) => `توقف السبر قبل نهايته؛ ${num(n)} سؤال ما انسألوا وانحسبوا غلط.`,
+    sabrEarly: (n) => `انتهى السبر مبكراً، واحتُسبت الأسئلة المتبقية (${num(n)}) أخطاءً.`,
     sabrReview: "أسئلة غلطت فيها", sabrYourAns: "جوابك", sabrCorrectAns: "الصحيح", sabrAgain: "أعد السبر", sabrNew: "سبر جديد",
     sabrKindLbl: "نوع السبر", sabrKindVoice: "صوتي 🎤", sabrKindMcq: "اختيارات",
     sabrKindVoiceHint: "الشيخ بيقرأ آية وإنت بتكمّل بصوتك. بدك مايك.", sabrKindMcqHint: "أسئلة بأجوبة تختار منها، بدون مايك.",
@@ -133,15 +133,15 @@ const STR = {
     sabrPagesHint: (lo, hi) => `الصفحات المتاحة: من ${lo} إلى ${hi}. اتركها متل ما هي لتشمل كل الأجزاء المختارة.`,
     sabrReciter: "الشيخ (القارئ)", sabrQLen: "مستوى الصعوبة",
     sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
-    sabrQLenHint: (k) => ({ short: "بعد ما الشيخ يقرأ، بتكمّل حوالي ٤ إلى ٥ أسطر.", mid: "بعد ما الشيخ يقرأ، بتكمّل من نص صفحة لتلت أرباع الصفحة.", long: "بعد ما الشيخ يقرأ، بتكمّل صفحة أو أكتر (لحد صفحة ونص)." })[k],
-    sabrPrepMic: "عم نجهّز المايك…", sabrVQ: "الشيخ بيقرأ وإنت كمّل",
-    sabrVLoad: "عم نجهّز المحرك…", sabrVPrompt: "🎧 اسمع الشيخ…", sabrVListen: "🎤 كمّل القراءة", sabrVEnded: "خلص السؤال",
-    sabrVMeta: (w) => `المطلوب تقرأ حوالي ${num(w)} كلمة`,
-    sabrReplay: "🔁 أعد السؤال", sabrDone: "✅ خلصت", sabrSkip: "ما بعرف",
-    sabrAudioFail: "ما قدرنا نشغّل صوت الشيخ. هاي الآية مكتوبة، كمّل بعدها:",
-    sabrVClean: "ما شاء الله، كمّلت المقطع بدون أخطاء 👍",
-    sabrVMistN: (n) => `غلطت ${num(n)} مرة بهالسؤال ✗`,
-    sabrVPartial: (p) => `وقفت قبل ما تخلّص (قرأت ${num(p)}٪ من المطلوب) ✗`,
+    sabrQLenHint: (k) => ({ short: "تُكمل بعد الشيخ نحو ٦ إلى ٨ أسطر.", mid: "تُكمل بعد الشيخ نحو ثلاثة أرباع الصفحة إلى صفحة.", long: "تُكمل بعد الشيخ نحو صفحة ونصف إلى صفحتين." }[k]),
+    sabrPrepMic: "جارٍ تجهيز الميكروفون…", sabrVQ: "استمع إلى الشيخ ثم أكمل التلاوة",
+    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVEnded: "خلص السؤال",
+    sabrVMeta: (w) => `المطلوب تلاوة نحو ${num(w)} كلمة`,
+    sabrReplay: "إعادة السؤال", sabrDone: "انتهيت", sabrSkip: "لا أعرف",
+    sabrAudioFail: "تعذّر تشغيل الصوت. هذه الآية مكتوبة، أكمل ما بعدها:",
+    sabrVClean: "أحسنت، أكملت المقطع دون أخطاء",
+    sabrVMistN: (n) => `عدد أخطائك في هذا السؤال: ${num(n)}`,
+    sabrVPartial: (p) => `توقفت قبل الإتمام (قرأت ${num(p)}٪ من المطلوب)`,
     sabrVWords: "كلمات غلطت فيها:", sabrVStoppedAt: "وقفت عند:", sabrVAt: (p) => `قرأت ${num(p)}٪`,
     sabrStatDone: "أسئلة مكتملة", sabrStatMist: "الأخطاء",
     sabrMicFail: (e) => `ما اشتغل المايك: ${e}`,
@@ -557,9 +557,9 @@ function route() {
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/rights" ? "rights" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
   if (screen === "admin" && !isAdminAccount()) { location.hash = ""; screen = "home"; view = null; }
-  for (const s of ["home", "downloads", "settings", "waqf", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
+  for (const s of ["home", "downloads", "settings", "waqf", "rights", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -570,10 +570,11 @@ function route() {
     b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
+  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "rights" ? "الحقوق والرخص" : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
   else if (screen === "waqf") renderWaqf();
+  else if (screen === "rights") void renderRights();
   else if (screen === "sabr") renderSabr();
   else if (screen === "admin") void loadAdminData();
 }
@@ -598,6 +599,16 @@ function renderWaqf() {
     row.append(sym, txt);
     box.append(row);
   }
+}
+
+async function renderRights() {
+  const box = $("licText");
+  if (box.textContent) return;
+  try {
+    const r = await fetch("licenses.txt");
+    if (!r.ok) throw new Error(String(r.status));
+    box.textContent = await r.text();
+  } catch { box.textContent = "تعذّر تحميل نصوص الرخص."; }
 }
 
 /* ---------- القارئ ---------- */
@@ -1918,7 +1929,7 @@ addEventListener("hashchange", () => { if (finder) stopFind(); finish(); stopPla
 const SABR_DEF = { kind: "voice", mode: "juz", j1: 1, j2: 1, p1: 0, p2: 0, sur: 1, mist: 2, count: 5, qlen: "mid", stop: true };
 const SABR_MIST = [0, 1, 2, 3, 4, 5, 6, 7];      // الأخطاء المسموحة: لحد 7
 const SABR_COUNTS = [3, 5, 10, 20, 30];           // عدد الأسئلة: من 3
-const SABR_QLEN = { short: [0.27, 0.35], mid: [0.5, 0.75], long: [1, 1.5] };   // مستوى الصعوبة = كم بتقرأ بعد الشيخ، كنسبة من صفحة (سهل ٤-٥ أسطر، متوسط نص-تلت أرباع، صعب صفحة وفوق)
+const SABR_QLEN = { short: [0.4, 0.55], mid: [0.75, 1], long: [1.5, 2] };   // مستوى الصعوبة = كم بتقرأ بعد الشيخ، كنسبة من صفحة (سهل ٤-٥ أسطر، متوسط نص-تلت أرباع، صعب صفحة وفوق)
 const sabrCfg = (() => { let o = {}; try { o = JSON.parse(store.get("sabr2")) || {}; } catch {} return { ...SABR_DEF, ...o }; })();
 const sabrSave = () => store.set("sabr2", JSON.stringify(sabrCfg));
 const clampInt = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -2136,13 +2147,16 @@ async function sabrAsk() {
   const q = sabr.qs[sabr.i];
   await sabrStopRun();
   if (sabr.phase !== "quiz" || sabr.qs[sabr.i] !== q) return;
-  const r = (sabrRun = { q, dead: false, fin: false, mist: new Map(), reached: -1, cand: null, session: null, mic: null, idle: null, endT: null, lock: null, abortAudio: null });
+  const r = (sabrRun = { q, dead: false, fin: false, mist: new Map(), tash: new Map(), heard: {}, reached: -1, cand: null, session: null, mic: null, idle: null, endT: null, lock: null, abortAudio: null });
   q.showText = "";
   sabr.sub = "prompt";
   sabrShowQ();
   let heard = true;
   for (const i of q.prompt) {
+    pa.ontimeupdate = () => { if (!r.dead && pa.duration) { r.heard[i] = pa.currentTime / pa.duration; sabrPage(r.q, r); } };
     const ok = await sabrPlayAyah(i, r);
+    pa.ontimeupdate = null;
+    if (ok) r.heard[i] = 1;
     if (r.dead) return;
     if (!ok) { heard = false; break; }
   }
@@ -2164,7 +2178,7 @@ async function sabrListen(r) {
   try { tilawa = await loadEngine(); } catch (err) { return sabrVoiceFail(r, err); }
   if (r.dead) return;
   try {
-    r.session = tilawa.startMemorization(q.seg, sabrPolicy());
+    r.session = tilawa.startMemorization(q.seg, { ...policyFor(tilawa), ...sabrPolicy() });
     r.session.subscribe((e) => sabrEvent(r, e));
     r.mic = await tilawa.listen(r.session, {});
   } catch (err) { return sabrVoiceFail(r, err); }
@@ -2194,9 +2208,9 @@ function sabrEvent(r, e) {
     if (idx >= q.total - 1 && !r.endT) r.endT = setTimeout(() => sabrFinishQ(r, "complete"), 1800);   // نستنى آخر قرارات المحرك
     sabrLive(r);
   } else if (e.type === "checker") {
-    if (isPron(e.errorClass)) return;   // التشكيل ما بينحسب بالسبر
     const idx = sabrWordIdx(q, e.location);
     if (idx < 0) return;
+    if (isPron(e.errorClass)) { if (e.state === "confirmed") { r.tash.set(e.id, { idx }); sabrShowQ(); } return; }   // زمرة مستقلة عن أخطاء الحفظ
     if (e.state === "confirmed" || (e.state === "suspected" && e.due)) r.mist.set(e.id, { idx, cls: e.errorClass });
     else if (e.state === "resolved" || e.state === "uncertain") r.mist.delete(e.id);
     sabrLive(r);
@@ -2214,6 +2228,8 @@ async function sabrFinishQ(r, how) {
   q.asked = true;
   q.reachedWords = how === "complete" ? q.total : Math.max(0, r.reached + 1);
   q.mist = [...r.mist.values()];
+  q.tash = [...r.tash.values()];
+  q.heard = r.heard;
   q.complete = q.reachedWords / q.total;
   let gaveUp = how === "skip" || how === "idle";
   if (how === "done") { if (q.complete >= 0.8) q.complete = 1; else gaveUp = true; }   // قال "خلصت" وهو قريب: منعتبره خلّص
@@ -2225,6 +2241,31 @@ async function sabrFinishQ(r, how) {
   if (sabr.phase !== "quiz" || sabr.qs[sabr.i] !== q) return;
   sabr.sub = "fb";
   sabrShowQ();
+}
+// صفحة كاملة بكلمات مخفية: تظهر كلمة كلمة مع صوت الشيخ ثم مع تلاوة المستخدم
+function sabrPage(q, r) {
+  let box = $("sabrPageBox");
+  if (!box) { box = document.createElement("div"); box.id = "sabrPageBox"; box.dir = "rtl"; $("sabrVText").after(box); }
+  const done = sabr.sub === "fb", heard = r ? r.heard : q.heard || {};
+  const reached = r ? r.reached : q.reachedWords - 1;
+  const bad = new Set((r ? [...r.mist.values()] : q.mist).map((m) => m.idx));
+  const tash = new Set((r ? [...r.tash.values()] : q.tash || []).map((m) => m.idx));
+  const first = q.prompt[0], end = q.from + q.offs.length;   // [q.from, end) آيات الجواب
+  let a = first, b = end;
+  while (a > 0 && pageOf[a - 1] === pageOf[first]) a--;
+  while (b < ayahs.length && pageOf[b] === pageOf[end - 1]) b++;
+  let html = "";
+  for (let i = a; i < b; i++) {
+    ayahs[i].words.forEach((w, k) => {
+      let cls = "hid";
+      const j = i >= q.from && i < end ? q.offs[i - q.from] + k : -1;
+      if (q.prompt.includes(i)) cls = k < Math.ceil((heard[i] || 0) * ayahs[i].words.length) ? "" : "hid";
+      else if (j >= 0) cls = bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j <= reached ? "" : "hid";
+      html += `<span class="${cls}">${w}</span> `;
+    });
+    html += `<small>﴿${num(ayahs[i].a)}﴾</small> `;
+  }
+  box.innerHTML = html;
 }
 const sabrWrongWords = (q, max) => [...new Set(q.mist.map((m) => m.idx))].sort((x, y) => x - y).slice(0, max).map((k) => `${q.flat[k].t} (${num(q.flat[k].a)})`).join("، ");
 
@@ -2375,6 +2416,7 @@ function sabrShowVoice(q, n) {
   $("sabrReplay").hidden = !(sub === "prompt" || sub === "err" || (sub === "listen" && r && r.reached < 0 && !r.mist.size));
   $("sabrDone").hidden = sub !== "listen";
   $("sabrSkip").hidden = !(r && (sub === "prompt" || sub === "load" || sub === "listen"));
+  sabrPage(q, r);
   const fb = $("sabrFb"), fin = sub === "fb";
   fb.hidden = !fin;
   $("sabrNext").hidden = !fin;
@@ -2382,6 +2424,7 @@ function sabrShowVoice(q, n) {
     const clean = !q.nMist && q.complete >= 1;
     const lines = [clean ? t("sabrVClean") : q.complete >= 1 ? t("sabrVMistN", q.nMist) : t("sabrVPartial", Math.round(q.complete * 100))];
     if (!clean && q.complete < 1 && q.mist.length) lines.push(t("sabrVMistN", q.nMist));
+    if (q.tash?.length) lines.push(`أخطاء التشكيل (${num(q.tash.length)}): ${[...new Set(q.tash.map((m) => q.flat[m.idx].t))].join("، ")}`);
     if (q.mist.length) lines.push(`${t("sabrVWords")} ${sabrWrongWords(q, 6)}`);
     if (sabr.over && !clean) lines.push(t("sabrOver"));
     lines.push(`📖 ${q.ref}`);
@@ -2718,3 +2761,23 @@ async function checkUpdate() {
   } catch {}
 }
 checkUpdate();
+
+/* نسخة تجريبية + مشاركة وتقييم وملاحظات + الحقوق */
+(() => {
+  const mail = (subject) => { location.href = `mailto:shrktalagha1@gmail.com?subject=${encodeURIComponent(subject + " - رتل مع الاغا " + __VERSION__)}`; };
+  const box = document.createElement("section");
+  box.className = "card app-info";
+  box.innerHTML = `<b>نسخة تجريبية</b><p>قد تظهر بعض الأخطاء، وملاحظاتكم تساعدنا على تحسين التطبيق.</p>
+    <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="rate">تقييم التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
+    <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small>`;
+  box.onclick = async (e) => {
+    const a = e.target.dataset?.a;
+    if (a === "rate") mail("تقييم التطبيق (من ٥ نجوم)");
+    if (a === "note") mail("ملاحظة");
+    if (a === "share") {
+      const url = __SITE__ || __DL_BASE__;
+      try { if (navigator.share) await navigator.share({ title: "رتل مع الاغا", url }); else { await navigator.clipboard.writeText(url); e.target.textContent = "نُسخ الرابط"; } } catch {}
+    }
+  };
+  $("settings").append(box);
+})();

@@ -18,6 +18,7 @@ await mkdir("www/v3/runtime/ort", { recursive: true });
 const ref = JSON.parse(await readFile(`${core}/assets/ref-v3.json`, "utf8"));
 const surahs = SurahList.slice(1, 115).map((s) => s[4]);
 const data = {
+  notice: "Tanzil Quran Text, Copyright (C) 2007-2021 Tanzil Project. License: Creative Commons Attribution 3.0. https://tanzil.net",
   ayahs: ref.ayahs.map((a) => [a.s, a.a, a.w.join(" ")]),
   surahs,
   pages: PageList.slice(1, 606), // أول آية (ترقيم عام يبدأ من 1) لكل صفحة
@@ -34,6 +35,38 @@ await copyFile("node_modules/@fontsource/amiri-quran/files/amiri-quran-arabic-40
 await copyFile("src/index.html", "www/index.html");
 await copyFile("src/style.css", "www/style.css");
 await copyFile("src/logo.png", "www/logo.png");
+
+// نصوص الرخص: من ملف LICENSE تبع كل حزمة، وإذا الحزمة ما فيها ملف بنكتب نص MIT مع سطر الحقوق
+const MIT = (holder) => `MIT License
+
+${holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+const licensed = [
+  ["@tilawa/core", "Copyright (c) 2026 yazinsai"],
+  ["quran-meta", "Copyright (c) 2020 Quran-Center"],
+  ["onnxruntime-web", "Copyright (c) Microsoft Corporation"],
+  ["@capacitor/core", "Copyright (c) 2017-present Drifty Co."],
+  ["@capacitor/android", "Copyright (c) 2017-present Drifty Co."],
+  ["@capacitor/app", "Copyright (c) Ionic"],
+  ["@capacitor/browser", "Copyright (c) Ionic"],
+  ["electron", "Copyright (c) Electron contributors\nCopyright (c) 2013-2020 GitHub Inc."],
+  ["@fontsource/amiri-quran", null], // OFL 1.1
+];
+const licenseTexts = [];
+for (const [name, holder] of licensed) {
+  const dir = `node_modules/${name}`;
+  const file = (await readdir(dir)).find((f) => /^(licen[sc]e|ofl)(\.(md|txt))?$/i.test(f));
+  let text = file ? await readFile(`${dir}/${file}`, "utf8") : holder && MIT(holder);
+  if (!text) { console.warn(`تنبيه: ما في ملف رخصة للحزمة ${name}`); text = "SIL Open Font License 1.1: https://openfontlicense.org"; }
+  if (!holder) text = `Amiri Quran: Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)\n\n${text}`;
+  licenseTexts.push(`===== ${name} =====\n\n${text.trim()}`);
+}
+await writeFile("www/licenses.txt", licenseTexts.join("\n\n\n"));
 
 const ortExternal = { name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } };
 
