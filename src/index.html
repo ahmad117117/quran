@@ -299,33 +299,32 @@
     <button id="adminRefresh" class="primary" type="button">تحديث البيانات</button>
   </section>
   <p id="adminMessage" class="admin-message" role="status" aria-live="polite"></p>
+  <div id="adminKpis" class="admin-kpis"></div>
   <section class="card">
-    <h3>الحسابات</h3>
-    <div id="adminStats" class="admin-grid"></div>
-  </section>
-  <section class="card">
-    <h3>حركة التطبيق</h3>
-    <div id="adminAppStats" class="admin-grid"></div>
-    <p class="hint">تسجيل الخروج يُحسب عند ضغط المستخدم على «تسجيل الخروج». إغلاق التطبيق يُسجل عند الإغلاق الطبيعي فقط؛ الإغلاق القسري أو انقطاع الجهاز قد لا يُسجل.</p>
-  </section>
-  <section class="card">
-    <h3>زيارات الموقع والتنزيلات</h3>
-    <div id="adminSiteStats" class="admin-grid"></div>
-    <div id="adminDownloadsByVersion" class="admin-version-list"></div>
-  </section>
-  <section class="card">
-    <h3>تصفير الإحصائيات</h3>
-    <p class="hint">بيحذف سجل أحداث التطبيق والموقع (الفتح، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من جديد. الحسابات نفسها ما بتتأثر. سجّل الأرقام الحالية قبل ما تصفّر.</p>
-    <button id="adminReset" class="danger" type="button">تصفير كل الإحصائيات</button>
+    <h3>التنزيلات حسب الجهاز</h3>
+    <div id="adminDownloadsByVersion" class="admin-bars"></div>
+    <p class="hint">التنزيل هنا يعني ضغطة على زر التنزيل، مو تثبيت مكتمل. و«الأشخاص» تقدير حسب المتصفح.</p>
   </section>
   <section class="card">
     <h3>الحسابات المسجلة</h3>
     <p class="hint">تُعرض عناوين البريد وحالة الحساب وتواريخ التسجيل والدخول فقط. كلمات المرور الأصلية لا يمكن عرضها.</p>
+    <input id="adminSearch" class="field" type="search" placeholder="ابحث بالاسم أو البريد (بهذه الصفحة)">
     <div class="admin-table-wrap">
-      <table class="admin-table"><thead><tr><th>البريد</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
+      <table class="admin-table"><thead><tr><th>الحساب</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
     </div>
     <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
   </section>
+  <details class="card admin-more"><summary>تفاصيل استخدام التطبيق</summary>
+    <h3>الحسابات</h3><div id="adminStats" class="admin-grid"></div>
+    <h3>حركة التطبيق</h3><div id="adminAppStats" class="admin-grid"></div>
+  </details>
+  <details class="card admin-more"><summary>تصفير الإحصائيات</summary>
+    <div>
+    
+    <p class="hint">بيحذف سجل أحداث التطبيق والموقع (الفتح، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من جديد. الحسابات نفسها ما بتتأثر. سجّل الأرقام الحالية قبل ما تصفّر.</p>
+    <button id="adminReset" class="danger" type="button">تصفير كل الإحصائيات</button>
+  </div>
+  </details>
 </main>
 
 <!-- القراءة -->

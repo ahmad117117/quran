@@ -5,7 +5,7 @@ import { mkdir, writeFile, readFile, rm, copyFile } from "node:fs/promises";
 const API = "https://api.github.com";
 const REPO = process.env.DL_REPO || "ahmad117117/ahmad117117.github.io";
 const TOKEN = process.env.GH_TOKEN || "";
-const SITE = (process.env.SITE_URL || "https://ahmad117117.github.io").replace(/\/+$/, "");
+const SITE = (process.env.SITE_URL || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "");
 const H = { "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "site-build", Accept: "application/vnd.github+json", ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) };
 
 await rm("public", { recursive: true, force: true });
@@ -22,7 +22,7 @@ if (!r.ok) {
     const a = (rel.assets || []).find((x) => re.test(x.name));
     if (!a) { console.log(`ما في ملف ${platform} بهالإصدار`); continue; }
     await writeFile(`public/${platform}.json`, JSON.stringify({
-      build, version, name: a.name, file: process.env.SITE_URL ? `${SITE}/${a.name}` : a.browser_download_url, size: a.size, date: a.updated_at || rel.published_at,
+      build, version, name: a.name, file: `${SITE}/${a.name}`, size: a.size, date: a.updated_at || rel.published_at,
     }));
     console.log(platform, "←", a.name, (a.size / 1048576).toFixed(1), "MB");
   }

@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
+const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "https://app.rattil-alagha.workers.dev").replace(/\/$/, "");
 const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
 function corsHeaders(origin: string) {
   return {

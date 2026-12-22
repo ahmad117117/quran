@@ -78,8 +78,8 @@ await build({
   define: {
     __TIER__: JSON.stringify(tierName),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
-    __SITE__: JSON.stringify((process.env.SITE_URL || "").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
-    __DL_BASE__: JSON.stringify((process.env.DL_BASE || "https://ahmad117117.github.io").replace(/\/+$/, "")),   // رابط موقعك (GitHub Pages) اللي منه التحديث
+    __SITE__: JSON.stringify((process.env.SITE_URL || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
+    __DL_BASE__: JSON.stringify((process.env.DL_BASE || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط موقعك (GitHub Pages) اللي منه التحديث
     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
   },
 });

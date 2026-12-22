@@ -3,7 +3,7 @@
 1. ارفع مجلد المشروع بعد التعديلات إلى GitHub.
 2. في Supabase SQL Editor: إذا لم تكن قد نفّذت ترحيل الإحصائيات القديمة، نفّذ أولاً `supabase/migrations/202612140001_admin_analytics.sql` لإنشاء سجلات زيارات الموقع.
 3. نفّذ بعدها `supabase/migrations/202612150001_app_analytics.sql` لإنشاء سجلات فتح التطبيق وتسجيل الخروج والإغلاق.
-4. تحقق من Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_ORIGIN`. قيمة `SITE_ORIGIN` هي `https://rattil-alagha.onrender.com`. لا تضع مفتاح الخدمة داخل الكود أو GitHub أو ملفات التطبيق.
+4. تحقق من Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SITE_ORIGIN`. قيمة `SITE_ORIGIN` هي `https://app.rattil-alagha.workers.dev` (الموقع الرسمي والوحيد). لا تضع مفتاح الخدمة داخل الكود أو GitHub أو ملفات التطبيق.
 5. انشر الوظيفتين بالأوامر:
    - `supabase functions deploy admin-api`
    - `supabase functions deploy track-event --no-verify-jwt`

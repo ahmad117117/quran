@@ -1,5 +1,6 @@
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
+import { Share } from "@capacitor/share";
 import * as A from "./auth.js";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 
@@ -85,7 +86,7 @@ const STR = {
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
-    micDenied: "لازم تسمح للتطبيق باستعمال المايك", err: (m) => `خطأ: ${m}`,
+    micDenied: "يلزم السماح للتطبيق باستخدام الميكروفون", err: (m) => `خطأ: ${m}`,
     doneMistakes: (n) => `انتهى. الأخطاء: ${n} (بالأحمر)`, doneClean: "انتهى. ما في أخطاء مؤكدة 👍",
     stopMicFirst: "أوقف المايك أولاً", playing: "استماع… اضغط ⏸ للإيقاف", playDone: "انتهى الاستماع",
     audioFail: "تعذّر تشغيل الصوت. تأكد من النت، أو نزّل السورة من التحميلات للاستماع بدون نت",
@@ -115,36 +116,36 @@ const STR = {
     subCode: "اكتب بريدك وبنبعتلك كود للدخول", subSet: "آخر خطوة: اختار اسم وكلمة سر لحسابك", savePass: "حفظ ودخول",
     errEmail: "اكتب بريد إلكتروني صحيح", errCode: "الكود غلط أو انتهت صلاحيته", errNet: "ما في اتصال بالنت",
     errRate: "طلبات كتير. استنى شوي وجرّب من جديد", errSame: "كلمة السر الجديدة نفس القديمة",
-    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",    navSabr: "السبر", sabrIntro: "اختار الأجزاء أو السورة وكم غلطة مسموحة. بالسبر الصوتي الشيخ بيقرأ آية وإنت بتكمّل بصوتك، والتطبيق بيسمعك وبيحسب أخطاءك وبيطلعلك النتيجة من ١٠٠.",
-    sabrScope: "المقطع المطلوب", sabrJuzMode: "أجزاء", sabrPagesMode: "صفحات", sabrFromJuz: "من جزء", sabrToJuz: "إلى جزء", sabrFromPage: "من صفحة", sabrToPage: "إلى صفحة",
-    sabrScopeInfo: (n, p1, p2) => `المقطع فيه ${num(n)} آية · من صفحة ${p1} إلى صفحة ${p2}`, sabrMist: "عدد الأخطاء المسموحة", sabrMistHint: "إذا زادت أخطاءك عن هالرقم بتعتبر ما نجحت.",
-    sabrStop: "إنهاء السبر عند تجاوز الأخطاء", sabrStopHint: "بيوقف السبر أول ما تتجاوز الأخطاء المسموحة، والأسئلة الباقية بتنحسب غلط.",
+    errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",    navSabr: "السبر", sabrIntro: "اختر الأجزاء أو السورة وعدد الأخطاء المسموح بها. في السبر الصوتي يتلو الشيخ آيةً وتُكمل أنت بصوتك، فيستمع التطبيق إليك ويحتسب أخطاءك ثم يعرض النتيجة من ١٠٠.",
+    sabrScope: "المقطع المطلوب", sabrJuzMode: "الأجزاء", sabrPagesMode: "الصفحات", sabrFromJuz: "من الجزء", sabrToJuz: "إلى الجزء", sabrFromPage: "من الصفحة", sabrToPage: "إلى الصفحة",
+    sabrScopeInfo: (n, p1, p2) => `يضمّ المقطع ${num(n)} آية، من الصفحة ${p1} إلى الصفحة ${p2}`, sabrMist: "عدد الأخطاء المسموح بها", sabrMistHint: "إذا تجاوزت أخطاؤك هذا العدد فلن تُعدّ ناجحًا.",
+    sabrStop: "إنهاء السبر عند تجاوز الأخطاء المسموحة", sabrStopHint: "يتوقف السبر فور تجاوز الحدّ المسموح، وتُحتسب الأسئلة المتبقية خاطئة.",
     sabrCount: "عدد الأسئلة", sabrStart: "ابدأ السبر", sabrErrFew: "المقطع قصير جداً، يُرجى توسيع النطاق",
-    sabrQNext: "ما الآية التي تلي هذه الآية؟", sabrQPrev: "ما الآية التي تسبق هذه الآية؟", sabrQComplete: "كمّل الآية", sabrQSurah: "من أي سورة هالآية؟",
-    sabrQ: (i, n) => `السؤال ${num(i)} من ${num(n)}`, sabrMistCount: (w, a) => `الأخطاء: ${num(w)} / ${num(a)}`, sabrEnd: "إنهاء", sabrConfirmEnd: "تنهي السبر؟ ما رح تنحفظ النتيجة.",
-    sabrRight: "إجابة صحيحة", sabrWrong: "إجابة غير صحيحة — الإجابة الصحيحة باللون الأخضر", sabrOver: "تجاوزت الأخطاء المسموحة، انتهى السبر.", sabrNextQ: "السؤال التالي", sabrSeeResult: "شوف النتيجة",
+    sabrQNext: "ما الآية التي تلي هذه الآية؟", sabrQPrev: "ما الآية التي تسبق هذه الآية؟", sabrQComplete: "أكمل الآية", sabrQSurah: "في أي سورة وردت هذه الآية؟",
+    sabrQ: (i, n) => `السؤال ${num(i)} من ${num(n)}`, sabrMistCount: (w, a) => `الأخطاء: ${num(w)} من ${num(a)}`, sabrEnd: "إنهاء", sabrConfirmEnd: "هل تريد إنهاء السبر؟ لن تُحفظ النتيجة.",
+    sabrRight: "إجابة صحيحة", sabrWrong: "إجابة غير صحيحة — الإجابة الصحيحة باللون الأخضر", sabrOver: "تجاوزتَ عدد الأخطاء المسموح به، وقد انتهى السبر.", sabrNextQ: "السؤال التالي", sabrSeeResult: "عرض النتيجة",
     sabrOutOf: "من ١٠٠", sabrPass: "اجتزتَ الاختبار بنجاح", sabrFail: "لم تجتز الاختبار، يُرجى المحاولة مرة أخرى",
-    sabrStatRight: "صح", sabrStatWrong: "غلط", sabrStatSkipped: "ما انسأل", sabrStatAllowed: "المسموح",
+    sabrStatRight: "صحيحة", sabrStatWrong: "خاطئة", sabrStatSkipped: "لم تُطرح", sabrStatAllowed: "المسموح",
     sabrEarly: (n) => `انتهى السبر مبكراً، واحتُسبت الأسئلة المتبقية (${num(n)}) أخطاءً.`,
-    sabrReview: "أسئلة غلطت فيها", sabrYourAns: "جوابك", sabrCorrectAns: "الصحيح", sabrAgain: "أعد السبر", sabrNew: "سبر جديد",
-    sabrKindLbl: "نوع السبر", sabrKindVoice: "صوتي 🎤", sabrKindMcq: "اختيارات",
-    sabrKindVoiceHint: "الشيخ بيقرأ آية وإنت بتكمّل بصوتك. بدك مايك.", sabrKindMcqHint: "أسئلة بأجوبة تختار منها، بدون مايك.",
-    sabrSurahMode: "سورة", sabrSurah: "اختار السورة", sabrPagesQ: "من أي صفحة لأي صفحة؟",
-    sabrPagesHint: (lo, hi) => `الصفحات المتاحة: من ${lo} إلى ${hi}. اتركها متل ما هي لتشمل كل الأجزاء المختارة.`,
+    sabrReview: "الأسئلة التي أخطأت فيها", sabrYourAns: "إجابتك", sabrCorrectAns: "الإجابة الصحيحة", sabrAgain: "إعادة السبر", sabrNew: "سبر جديد",
+    sabrKindLbl: "نوع السبر", sabrKindVoice: "صوتي 🎤", sabrKindMcq: "اختيار من متعدد",
+    sabrKindVoiceHint: "يتلو الشيخ آيةً وتُكمل أنت بصوتك. يتطلب ذلك ميكروفونًا.", sabrKindMcqHint: "أسئلة بخيارات للإجابة، دون حاجة إلى ميكروفون.",
+    sabrSurahMode: "سورة", sabrSurah: "اختر السورة", sabrPagesQ: "من أي صفحة إلى أي صفحة؟",
+    sabrPagesHint: (lo, hi) => `الصفحات المتاحة: من ${lo} إلى ${hi}. اترك القيم كما هي لتشمل كل الأجزاء المختارة.`,
     sabrReciter: "الشيخ (القارئ)", sabrQLen: "مستوى الصعوبة",
     sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
     sabrQLenHint: (k) => ({ short: "تُكمل بعد الشيخ نحو ٦ إلى ٨ أسطر.", mid: "تُكمل بعد الشيخ نحو ثلاثة أرباع الصفحة إلى صفحة.", long: "تُكمل بعد الشيخ نحو صفحة ونصف إلى صفحتين." }[k]),
     sabrPrepMic: "جارٍ تجهيز الميكروفون…", sabrVQ: "استمع إلى الشيخ ثم أكمل التلاوة",
-    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVEnded: "خلص السؤال",
+    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVEnded: "انتهى السؤال",
     sabrVMeta: (w) => `المطلوب تلاوة نحو ${num(w)} كلمة`,
     sabrReplay: "إعادة السؤال", sabrDone: "انتهيت", sabrSkip: "لا أعرف",
     sabrAudioFail: "تعذّر تشغيل الصوت. هذه الآية مكتوبة، أكمل ما بعدها:",
     sabrVClean: "أحسنت، أكملت المقطع دون أخطاء",
     sabrVMistN: (n) => `عدد أخطائك في هذا السؤال: ${num(n)}`,
     sabrVPartial: (p) => `توقفت قبل الإتمام (قرأت ${num(p)}٪ من المطلوب)`,
-    sabrVWords: "كلمات غلطت فيها:", sabrVStoppedAt: "وقفت عند:", sabrVAt: (p) => `قرأت ${num(p)}٪`,
+    sabrVWords: "الكلمات التي أخطأت فيها:", sabrVStoppedAt: "توقفتَ عند:", sabrVAt: (p) => `تلوتَ ${num(p)}٪`,
     sabrStatDone: "أسئلة مكتملة", sabrStatMist: "الأخطاء",
-    sabrMicFail: (e) => `ما اشتغل المايك: ${e}`,
+    sabrMicFail: (e) => `تعذّر تشغيل الميكروفون: ${e}`,
   },
   en: {
     app: "رتل مع الاغا", sub: "Recite from memory and get instant correction",
@@ -342,7 +343,7 @@ function renderHome() {
 }
 
 /* ---------- لوحة الإدارة داخل التطبيق ---------- */
-const ADMIN_EMAILS = new Set(["shrktalagha1@gmail.com", "ahmad117ndnd@gmail.com"]);
+const ADMIN_EMAILS = new Set(["shrktalagha1@gmail.com"]);
 let adminPage = 1;
 let adminRequestSeq = 0;
 const isAdminAccount = () => ADMIN_EMAILS.has(String(A.user()?.email || "").toLowerCase());
@@ -382,15 +383,16 @@ async function adminRequest(path = "", options = {}) {
       stats_unavailable: "تعذر قراءة إحصائيات الاستخدام. تحقق من ترحيل قاعدة البيانات.",
       app_stats_unavailable: "جدول أحداث التطبيق غير مهيأ بعد. نفّذ ترحيل app analytics وانشر وظائف Supabase.",
       admin_account_protected: "لا يمكن تعطيل حساب إداري.",
-      cannot_change_own_status: "ما بتقدر تعطّل حسابك أنت.",
+      cannot_change_own_status: "لا يمكنك تعطيل حسابك الشخصي.",
       user_not_found: "الحساب غير موجود.",
       password_reset_failed: "تعذر إرسال رابط إعادة كلمة المرور.",
       update_failed: "تعذر تغيير حالة الحساب.",
       invalid_request: "طلب غير صالح.",
       reset_failed: "تعذر تصفير الإحصائيات.",
-      server_error: "خطأ بالخادم. تأكد إنو آخر نسخة من وظائف Supabase منشورة (admin-api).",
+      server_error: "خطأ في الخادم. يبدو أن نسخة وظيفة الإدارة (admin-api) المنشورة قديمة؛ أعد نشرها من لوحة Supabase.",
     };
-    throw new Error(messages[data.error] || `تعذر تنفيذ الطلب (${response.status}).`);
+    const base = messages[data.error] || `تعذر تنفيذ الطلب (${response.status}).`;
+    throw new Error(data.detail ? `${base}\n(${String(data.detail).slice(0, 160)})` : base);
   }
   return data;
 }
@@ -442,32 +444,38 @@ async function loadAdminData() {
     addAdminStat(appBox, "مرات الانتقال للخلفية", sumAdminStats(appStats, "app_background"));
 
     const siteStats = data.stats || [];
-    const siteBox = $("adminSiteStats");
-    siteBox.replaceChildren();
-    addAdminStat(siteBox, "زيارات الموقع المسجّلة", sumAdminStats(siteStats, "page_view"));
-    addAdminStat(siteBox, "نقرات بدء التنزيل", sumAdminStats(siteStats, "download_click"));
-    const byVersion = $("adminDownloadsByVersion");
-    byVersion.replaceChildren();
-    const downloadRows = siteStats.filter((x) => x.event_type === "download_click");
-    if (!downloadRows.length) {
-      const empty = document.createElement("span");
-      empty.textContent = "لا توجد نقرات تنزيل مسجّلة بعد نشر التتبع.";
-      byVersion.append(empty);
-    } else {
-      for (const item of downloadRows) {
-        const line = document.createElement("span");
-        line.textContent = `${item.platform} · ${item.version}: ${Number(item.total || 0).toLocaleString(lang === "ar" ? "ar" : "en")}`;
-        byVersion.append(line);
-      }
+    const num = (v) => v == null ? "—" : Number(v).toLocaleString(lang === "ar" ? "ar" : "en");
+    const kpis = $("adminKpis");
+    kpis.replaceChildren();
+    for (const [icon, label, value] of [
+      ["👥", "أشخاص دخلوا الموقع", data.visitors],
+      ["👁️", "زيارات الموقع", sumAdminStats(siteStats, "page_view")],
+      ["⬇️", "ضغطات التنزيل", sumAdminStats(siteStats, "download_click")],
+      ["✅", "حسابات مسجلة", account.total],
+    ]) {
+      const card = document.createElement("div");
+      card.innerHTML = `<i>${icon}</i><b>${num(value)}</b><span>${label}</span>`;
+      kpis.append(card);
+    }
+    const bars = $("adminDownloadsByVersion");
+    bars.replaceChildren();
+    const all = sumAdminStats(siteStats, "download_click");
+    for (const [platform, label] of [["android", "أندرويد"], ["windows", "ويندوز"]]) {
+      const n = sumAdminStats(siteStats.filter((x) => x.platform === platform), "download_click");
+      const row = document.createElement("div");
+      row.innerHTML = `<span>${label}</span><progress max="${all || 1}" value="${n}"></progress><b>${num(n)}</b>`;
+      bars.append(row);
     }
 
     const body = $("adminUsers");
     body.replaceChildren();
     for (const u of data.users || []) {
       const row = document.createElement("tr");
-      const cells = [u.email || "—", adminDate(u.created_at), adminDate(u.last_sign_in_at), u.disabled ? "معطّل" : "نشط", u.confirmed ? "مؤكّد" : "غير مؤكّد"];
-      for (const value of cells) {
+      const cells = [[u.name, u.email].filter(Boolean).join("\n") || "—", adminDate(u.created_at), adminDate(u.last_sign_in_at), u.disabled ? "معطّل" : "نشط", u.confirmed ? "مؤكّد" : "غير مؤكّد"];
+      const labels = ["الحساب", "سجّل", "آخر دخول", "الحالة", "التأكيد"];
+      for (const [i, value] of cells.entries()) {
         const cell = document.createElement("td");
+        cell.dataset.label = labels[i];
         cell.textContent = value;
         row.append(cell);
       }
@@ -510,6 +518,10 @@ async function loadAdminData() {
     if (refresh) refresh.disabled = false;
   }
 }
+$("adminSearch").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const row of $("adminUsers").rows) row.hidden = !row.cells[0].textContent.toLowerCase().includes(q);
+});
 $("adminRefresh").addEventListener("click", () => { void loadAdminData(); });
 $("adminReset").addEventListener("click", async () => {
   if (!confirm("رح تنحذف كل إحصائيات التطبيق والموقع المسجلة (فتح التطبيق، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من الصفر.\nالحسابات نفسها ما بتتأثر.\nما في رجعة. كمّل؟")) return;
@@ -751,7 +763,7 @@ function hornOut() {
   master.g.gain.value = HORN[hornLevel()];
   return master.g;
 }
-function tone(freq, duration, offset = 0, volume = 0.2) {
+function tone(freq, duration, offset = 0, volume = 0.2, wave = "square") {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -760,7 +772,7 @@ function tone(freq, duration, offset = 0, volume = 0.2) {
     const osc = audio.createOscillator();
     const gain = audio.createGain();
     const startAt = audio.currentTime + offset;
-    osc.type = "square";
+    osc.type = wave;
     osc.frequency.setValueAtTime(freq, startAt);
     gain.gain.setValueAtTime(volume, startAt);
     gain.gain.setValueAtTime(volume, startAt + duration * 0.7);   // نثبّت القوة أغلب المدة بدل ما تخفت فوراً
@@ -790,6 +802,13 @@ function jumpEffect() {
   }, 2600);
 }
 function alarm(kind = "normal") {
+  if (kind === "tash") {
+    // زمّارة التشكيل: نغمتان قصيرتان ناعمتان صاعدتان، تختلفان عن صفارة الخطأ وعن صفارة القفز
+    tone(660, 0.16, 0, 0.8, "triangle");
+    tone(990, 0.22, 0.2, 0.8, "triangle");
+    try { navigator.vibrate?.([70, 60, 70]); } catch {}
+    return;
+  }
   if (kind === "wrong") {
     // صفارتان منخفضتان مختلفتان عن صفارة الخطأ العادي: تنبيه استمرار القراءة خارج الموضع.
     tone(520, 0.25, 0, 0.9);
@@ -1100,7 +1119,7 @@ function tashDetail(e) {
     return t("tashSwap", phName(got), phName(want));
   } catch { return ""; }
 }
-const TASH_BEEP = false;   // صفارة عند خطأ التشكيل (مطفية افتراضياً: الإشعار بصري برتقالي)
+const TASH_BEEP = true;   // زمّارة خاصة بخطأ التشكيل (نغمتان ناعمتان) إضافةً للتلوين البرتقالي
 const tashText = (cls, detail) => t(TASH_LABEL[cls] ?? "tashGeneric") + (detail ? ` — ${detail}` : "");
 function markTash(me, id, cls, el, detail = "") {
   if (!el) return;
@@ -1226,7 +1245,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         const detail = tashDetail(e);
         if (me.errMode === "end") { me.log.set(e.id, { state: "confirmed", pron: e.errorClass, detail, el }); return; }
         markTash(me, e.id, e.errorClass, el, detail);
-        if (TASH_BEEP) alarm("normal");
+        if (TASH_BEEP) alarm("tash");
         if (run === me) setStatus(tashText(e.errorClass, detail));
         return;
       }
@@ -2160,7 +2179,10 @@ async function sabrAsk() {
     if (r.dead) return;
     if (!ok) { heard = false; break; }
   }
-  if (!heard) q.showText = q.prompt.map((i) => ayahs[i].words.join(" ")).join(" ");   // ما اشتغل الصوت: نعرض الآية مكتوبة
+  if (!heard) {   // ما اشتغل الصوت: نعرض الآية مكتوبة، وتنكشف كلماتها بالصفحة المخفية كمان
+    q.showText = q.prompt.map((i) => ayahs[i].words.join(" ")).join(" ");
+    for (const i of q.prompt) r.heard[i] = 1;
+  }
   await sabrListen(r);
 }
 async function sabrVoiceFail(r, err) {
@@ -2210,7 +2232,7 @@ function sabrEvent(r, e) {
   } else if (e.type === "checker") {
     const idx = sabrWordIdx(q, e.location);
     if (idx < 0) return;
-    if (isPron(e.errorClass)) { if (e.state === "confirmed") { r.tash.set(e.id, { idx }); sabrShowQ(); } return; }   // زمرة مستقلة عن أخطاء الحفظ
+    if (isPron(e.errorClass)) { if (e.state === "confirmed") { if (!r.tash.has(e.id)) alarm("tash"); r.tash.set(e.id, { idx }); sabrShowQ(); } return; }   // زمرة مستقلة عن أخطاء الحفظ
     if (e.state === "confirmed" || (e.state === "suspected" && e.due)) r.mist.set(e.id, { idx, cls: e.errorClass });
     else if (e.state === "resolved" || e.state === "uncertain") r.mist.delete(e.id);
     sabrLive(r);
@@ -2765,19 +2787,35 @@ checkUpdate();
 /* نسخة تجريبية + مشاركة وتقييم وملاحظات + الحقوق */
 (() => {
   const mail = (subject) => { location.href = `mailto:shrktalagha1@gmail.com?subject=${encodeURIComponent(subject + " - رتل مع الاغا " + __VERSION__)}`; };
+  const link = __SITE__ || __DL_BASE__;
+  const pitch = "سمّع القرآن بصوتك وبدون نت بعد التثبيت، مع تنبيه لمواضع الخطأ. تطبيق «رتّل مع الآغا» مجاني:";
+  // أندرويد: ورقة المشاركة الأصلية. غيره: navigator.share أو نسخ الرابط
+  const share = async (text, btn) => {
+    try {
+      if (window.Capacitor?.isNativePlatform?.()) await Share.share({ title: "رتل مع الاغا", text, url: link });
+      else if (navigator.share) await navigator.share({ title: "رتل مع الاغا", text, url: link });
+      else { await navigator.clipboard.writeText(`${text}\n${link}`); btn.textContent = "نُسخ الرابط"; }
+    } catch {}
+  };
   const box = document.createElement("section");
   box.className = "card app-info";
   box.innerHTML = `<b>نسخة تجريبية</b><p>قد تظهر بعض الأخطاء، وملاحظاتكم تساعدنا على تحسين التطبيق.</p>
     <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="rate">تقييم التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
+    <div class="row-btns" id="stars" hidden>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">${n} ★</button>`).join("")}</div>
     <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small>`;
-  box.onclick = async (e) => {
-    const a = e.target.dataset?.a;
-    if (a === "rate") mail("تقييم التطبيق (من ٥ نجوم)");
+  box.onclick = (e) => {
+    const { a, s } = e.target.dataset || {};
+    if (a === "share") share(pitch, e.target);
     if (a === "note") mail("ملاحظة");
-    if (a === "share") {
-      const url = __SITE__ || __DL_BASE__;
-      try { if (navigator.share) await navigator.share({ title: "رتل مع الاغا", url }); else { await navigator.clipboard.writeText(url); e.target.textContent = "نُسخ الرابط"; } } catch {}
-    }
+    if (a === "rate") box.querySelector("#stars").hidden = false;
+    if (s) mail(`تقييم التطبيق: ${s} من 5`);
   };
   $("settings").append(box);
+
+  // مشاركة نتيجة السبر
+  const res = document.createElement("button");
+  res.type = "button";
+  res.textContent = "شارك نتيجتي";
+  res.onclick = () => share(`نتيجتي بسبر الحفظ: ${$("sabrPct").textContent} من 100. جرّب حفظك:`, res);
+  $("sabrAgain").parentElement.append(res);
 })();

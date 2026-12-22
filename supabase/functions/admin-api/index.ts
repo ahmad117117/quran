@@ -4,8 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ADMINS = new Set(["shrktalagha1@gmail.com", "ahmad117ndnd@gmail.com"]);
-const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "").replace(/\/$/, "");
+const ADMINS = new Set(["shrktalagha1@gmail.com"]);
+const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") || "https://app.rattil-alagha.workers.dev").replace(/\/$/, "");
 const ALLOWED_ORIGINS = new Set([SITE_ORIGIN, "app://quran", "https://localhost", "http://localhost", "capacitor://localhost"].filter(Boolean));
 
 function corsHeaders(origin: string) {
@@ -79,6 +79,7 @@ Deno.serve(async (req) => {
       const users = (usersResult.data?.users || []).map((u) => ({
         id: u.id,
         email: u.email || "",
+        name: String(u.user_metadata?.name || u.user_metadata?.full_name || "").slice(0, 80),
         created_at: u.created_at,
         last_sign_in_at: u.last_sign_in_at,
         banned_until: u.banned_until,
@@ -86,7 +87,10 @@ Deno.serve(async (req) => {
         confirmed: !!u.email_confirmed_at,
         is_admin: ADMINS.has((u.email || "").toLowerCase()),
       }));
-      return reply({ users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
+      // null إذا لسا ما انضاف العرض site_visitors
+      const visitorsResult = await db.from("site_visitors").select("total").maybeSingle();
+      const visitors = visitorsResult.error ? null : visitorsResult.data?.total ?? 0;
+      return reply({ visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
     }
 
     const body = await req.json();
@@ -122,7 +126,8 @@ Deno.serve(async (req) => {
     if (error) return reply({ error: "update_failed" }, 500, origin);
     return reply({ ok: true }, 200, origin);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "server_error";
-    return reply({ error: message === "users_unavailable" ? message : "server_error" }, 500, origin);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("admin-api failure:", error);
+    return reply({ error: message === "users_unavailable" ? message : "server_error", detail: message.slice(0, 160) }, 500, origin);
   }
 });
