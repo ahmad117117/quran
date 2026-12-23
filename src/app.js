@@ -1,3 +1,5 @@
+import { createWird } from "./wird.js";
+import { createReview } from "./review.js";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
 import { Share } from "@capacitor/share";
@@ -327,6 +329,7 @@ function showList() {
 }
 
 function renderHome() {
+  wird.paint();
   showList();
   const last = store.get("last");
   const mk = getMark();
@@ -598,6 +601,7 @@ function renderReader() {
   const [from, to] = viewRange();
   rng = { from, to: to - 1 };
   const box = $("text");
+  hideResult();
   box.replaceChildren();
   const add = (cls, text) => {
     const d = document.createElement("div");
@@ -619,7 +623,13 @@ function renderReader() {
       el.textContent = w;
       el.dataset.k = `${v.s}:${v.a}:${j + 1}`;
       el.dataset.x = i;
-      el.onclick = () => pick(v, i);
+      el.onclick = () => {
+        pick(v, i);
+        if (run || busy || finishing || !el.matches(".bad, .tash, .warn")) return;
+        stopPlay();
+        setStatus(`🔊 «${el.textContent.trim()}» ثم الآية`);
+        void review.hear(i, j + 1);
+      };
       box.append(el, " ");
     });
     const end = document.createElement("span");
@@ -718,7 +728,7 @@ function viewRange() {
 let audio;
 // قوة الصفارة: عادي / عالي / أعلى. بنمرّر الصوت على ضاغط (compressor) حتى يصير أعلى بدون تشويش مزعج.
 const HORN = { mid: 1.6, loud: 3.2, max: 6 };
-const hornLevel = () => (HORN[store.get("horn")] ? store.get("horn") : "loud");
+const hornLevel = () => "loud";
 let master = null;
 function hornOut() {
   if (!master || master.ctx !== audio) {
@@ -992,6 +1002,8 @@ async function start() {
   if (busy || run || finishing) return;
   if (finder) await stopFind();
   stopPlay();
+  review.close();
+  hideResult();
   busy = true;
   lockRange();
   segments = rangeSegments();
@@ -1061,7 +1073,7 @@ const tashMode = () => (["off", "vowels", "full"].includes(store.get("tash")) ? 
 // مستوى دقة التشكيل: slipNeed = كم لازم الصوت المسموع يتفوّق على المكتوب (الافتراضي 5)، minConf = حد ثقة التعرّف (الافتراضي 0.75).
 // "حاد" بيلقط أكثر (وممكن يغلّط أكثر)، "هادي" بيحكم بس لما يكون متأكد. العتبات هي نقطة بداية للمعايرة على جهازك.
 const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: {}, calm: { slipNeed: 6.5, minConf: 0.85 } };
-const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "calm");
+const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "sharp");
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
@@ -1089,8 +1101,9 @@ function tashDetail(e) {
     while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
     let suf = 0;
     while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
-    const want = a.slice(pre, a.length - suf), got = b.slice(pre, b.length - suf);
-    if (!want && !got) return "";
+    const marks = (x) => x.replace(/[^aiuAIU~]/g, "");
+    const want = marks(a.slice(pre, a.length - suf)), got = marks(b.slice(pre, b.length - suf));
+    if (want === got) return "";
     if (!got) return t("tashMissing", phName(want));
     if (!want) return t("tashExtra", phName(got));
     return t("tashSwap", phName(got), phName(want));
@@ -1269,7 +1282,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         if (me.errMode === "end") { me.log.set(e.id, { state: "confirmed", pron: e.errorClass, detail, el }); return; }
         markTash(me, e.id, e.errorClass, el, detail);
         if (TASH_BEEP && PRON.vowels.includes(e.errorClass)) alarm("tash");
-        if (run === me) setStatus(tashText(e.errorClass, detail));
+        if (run === me) setStatus(`${el ? `«${el.textContent.trim()}»: ` : ""}${tashText(e.errorClass, detail)}`);
         return;
       }
       // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
@@ -1340,6 +1353,7 @@ async function finish(me = run, completed = false) {
   // اقفل بدء جلسة ثانية طوال تحرير المايك أو الانتقال بين السور.
   finishing = true;
   run = null;
+  const ayat = recitedAyat();   // قبل ما تتغيّر الصفحة
   clearTimeout(me.timer);
   $("mic").classList.add("on");
   lockRange();
@@ -1360,6 +1374,8 @@ async function finish(me = run, completed = false) {
     }
     const tn = me.tash?.size || 0;
     setStatus((me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean")) + (tn ? ` · ${t("tashCount", num(tn))}` : ""));
+    wird.add(ayat);
+    if (location.hash === me.viewHash) showResult();
   } finally {
     finishing = false;
     if (!run) $("mic").classList.remove("on");
@@ -1577,6 +1593,63 @@ function setReciter(id) {
   if (screen === "downloads") renderDownloads();
 }
 
+/* ---------- مراجعة الأخطاء ---------- */
+async function ayahSources(i) {   // مصادر صوت الآية للقارئ المختار: المحمّل أولاً ثم النت
+  const rec = currentReciter();
+  let blob = null;
+  try { blob = await dbGet(`${rec}:${i + 1}`); } catch {}
+  const local = blob ? URL.createObjectURL(blob) : null;
+  return { urls: [...(local ? [local] : []), ...BITRATES.map((br) => urlOf(rec, i + 1, br))], free: () => { if (local) URL.revokeObjectURL(local); } };
+}
+const review = createReview({
+  ayahs, ayahSources, num, label: (x) => sname(x),
+  reciterName: () => reciterName(RECITERS.find((r) => r[0] === currentReciter())),
+  onOpen: () => stopPlay(),
+});
+
+// الورد اليومي: بينحسب من آيات التسميع والسبر الصوتي
+const wird = createWird({ store, num, anchor: $("resume") });
+// الآيات اللي وصل لآخر كلمة فيها
+const recitedAyat = () => new Set([...$("text").querySelectorAll(".w.shown")]
+  .filter((el) => +el.dataset.k.split(":")[2] === ayahs[+el.dataset.x].words.length)
+  .map((el) => el.dataset.x)).size;
+
+// ملخص التسميع: علامة كبيرة + زر المراجعة
+function hideResult() { $("tasmeeResult")?.remove(); }
+function readerMistakes() {
+  const map = new Map();
+  for (const el of $("text").querySelectorAll(".w.bad, .w.tash")) {
+    const i = +el.dataset.x, w = +el.dataset.k.split(":")[2];
+    if (!map.has(i)) map.set(i, { i, words: [] });
+    map.get(i).words.push({ w, kind: el.classList.contains("bad") ? "bad" : "tash" });
+  }
+  return [...map.values()].sort((a, b) => a.i - b.i);
+}
+function showResult() {
+  hideResult();
+  const total = $("text").querySelectorAll(".w.shown, .w.bad, .w.tash").length;
+  if (!total) return;
+  const bad = $("text").querySelectorAll(".w.bad").length;
+  const tash = $("text").querySelectorAll(".w.tash:not(.bad)").length;
+  // العلامة: نسبة الكلمات الصحيحة من اللي قرأته (خطأ التشكيل بنص غلطة)
+  const score = Math.max(0, Math.floor(100 * (total - bad - tash / 2) / total));
+  const d = document.createElement("div");
+  d.id = "tasmeeResult";
+  d.className = score >= 90 ? "good" : score >= 70 ? "mid" : "low";
+  d.innerHTML = `<button type="button" class="tr-x" aria-label="إغلاق">✕</button>
+    <div class="tr-score"><b></b><small>من ١٠٠</small></div>
+    <div class="tr-info"><b></b><small></small></div>
+    <button type="button" class="tr-go primary">🎧 راجع أخطائي</button>`;
+  d.querySelector(".tr-score b").textContent = num(score);
+  d.querySelector(".tr-info b").textContent = score === 100 ? "ما شاء الله، بدون أخطاء" : score >= 90 ? "ممتاز" : score >= 70 ? "جيد، راجع أخطاءك" : "بدها مراجعة";
+  d.querySelector(".tr-info small").textContent = `أخطاء الحفظ: ${num(bad)} · التشكيل: ${num(tash)} · الكلمات: ${num(total)}`;
+  const go = d.querySelector(".tr-go");
+  go.hidden = !(bad || tash);
+  go.onclick = () => review.open(readerMistakes());
+  d.querySelector(".tr-x").onclick = hideResult;
+  $("bar").prepend(d);
+}
+
 /* ---------- الاستماع ---------- */
 const pa = new Audio();
 let playing = null;
@@ -1650,6 +1723,7 @@ async function playOne(i, me) {
 }
 async function togglePlay() {
   if (run) return setStatus(t("stopMicFirst"));
+  review.stop();
   if (playing) return stopPlay();
   const to = rng.to + 1;
   let i = rng.from;
@@ -1879,11 +1953,6 @@ function buildSegs() {
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
-  seg($("segHorn"), [["mid", t("hornMid")], ["loud", t("hornLoud")], ["max", t("hornMax")]], hornLevel(), (v) => {
-    store.set("horn", v);
-    buildSegs();
-    tone(880, 0.5, 0, 0.9);   // نسمعك الصوت الجديد فوراً
-  });
   seg($("segErr"), [["now", t("errNow")], ["end", t("errEnd")]], errMode(), (v) => {
     store.set("errmode", v);
     buildSegs();
@@ -1960,7 +2029,7 @@ document.querySelectorAll("#tabs button").forEach((b) => { b.onclick = () => { t
 document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () => { document.body.classList.remove("menu"); if (location.hash === b.dataset.go || (!location.hash && !b.dataset.go)) return route(); location.hash = b.dataset.go; }; });
 $("menuBtn").onclick = () => document.body.classList.add("menu");
 $("scrim").onclick = () => document.body.classList.remove("menu");
-addEventListener("hashchange", () => { if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
+addEventListener("hashchange", () => { review.close(); hideResult(); if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
 
 /* ---------- السبر (اختبار الحفظ) ---------- */
 const SABR_DEF = { kind: "voice", mode: "juz", j1: 1, j2: 1, p1: 0, p2: 0, sur: 1, mist: 2, count: 5, qlen: "mid", stop: true };
@@ -2030,7 +2099,7 @@ function sabrMake(kind, i, pool) {
   const others = pool.filter((j) => j !== i);
   const ref = `${sname(v.s)} · ${num(v.a)}`;
   const build = (stem, correct, wrongs) => ({
-    kind, stem, ref, pick: null,
+    kind, stem, ref, pick: null, at: kind === "next" ? i + 1 : kind === "prev" ? i - 1 : i,
     opts: shuffle([{ text: headText(correct, SABR_OPT_WORDS), ok: true }, ...wrongs.map((w) => ({ text: headText(w, SABR_OPT_WORDS), ok: false }))]),
   });
   if (kind === "next" || kind === "prev") {
@@ -2050,7 +2119,7 @@ function sabrMake(kind, i, pool) {
   const rest = Array.from({ length: 114 }, (_, k) => k + 1).filter((s) => s !== v.s && !inRange.includes(s));
   const wrong = [...shuffle(inRange), ...shuffle(rest)].slice(0, 3);
   return {
-    kind, stem: headText(v.words, SABR_STEM_WORDS), ref, pick: null,
+    kind, stem: headText(v.words, SABR_STEM_WORDS), ref, pick: null, at: i,
     opts: shuffle([{ text: sname(v.s), ok: true }, ...wrong.map((s) => ({ text: sname(s), ok: false }))]),
   };
 }
@@ -2182,6 +2251,7 @@ const sabrArmIdle = (r, ms) => { clearTimeout(r.idle); r.idle = setTimeout(() =>
 // أسئلة: الشيخ بيقرأ ← المايك بيفتح ← القارئ بيكمّل
 async function sabrAsk() {
   const q = sabr.qs[sabr.i];
+  review.close();
   await sabrStopRun();
   if (sabr.phase !== "quiz" || sabr.qs[sabr.i] !== q) return;
   const r = (sabrRun = { q, dead: false, fin: false, mist: new Map(), tash: new Map(), heard: {}, reached: -1, cand: null, session: null, mic: null, idle: null, endT: null, lock: null, abortAudio: null });
@@ -2271,6 +2341,7 @@ async function sabrFinishQ(r, how) {
   q.tash = [...r.tash.values()];
   q.heard = r.heard;
   q.complete = q.reachedWords / q.total;
+  wird.add(q.offs.filter((off, k) => off + ayahs[q.from + k].words.length <= q.reachedWords).length);
   let gaveUp = how === "skip" || how === "idle";
   if (how === "done") { if (q.complete >= 0.8) q.complete = 1; else gaveUp = true; }   // قال "خلصت" وهو قريب: منعتبره خلّص
   q.gaveUp = gaveUp;
@@ -2301,12 +2372,43 @@ function sabrPage(q, r) {
       const j = i >= q.from && i < end ? q.offs[i - q.from] + k : -1;
       if (q.prompt.includes(i)) cls = k < Math.ceil((heard[i] || 0) * ayahs[i].words.length) ? "" : "hid";
       else if (j >= 0) cls = bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j <= reached ? "" : "hid";
-      html += `<span class="${cls}">${w}</span> `;
+      html += `<span class="${cls}"${cls === "err" || cls === "tash" ? ` data-ay="${i}" data-w="${k + 1}" role="button"` : ""}>${w}</span> `;
     });
     html += `<small>﴿${num(ayahs[i].a)}﴾</small> `;
   }
   box.innerHTML = html;
+  box.onclick = (e) => {
+    const { ay, w } = e.target.dataset;
+    if (ay && !sabrRun) void review.hear(+ay, +w);   // ما منشغّل صوت والمايك فاتح
+  };
 }
+// أخطاء سؤال صوتي مرتّبة حسب الآية
+function sabrMistakes(q) {
+  const map = new Map();
+  const add = (k, kind) => {
+    const f = q.flat[k];
+    if (!f) return;
+    const i = q.from + f.a - q.seg.fromAyah;
+    if (!map.has(i)) map.set(i, { i, words: [] });
+    const words = map.get(i).words;
+    if (!words.some((x) => x.w === f.w)) words.push({ w: f.w, kind });
+  };
+  q.mist.forEach((m) => add(m.idx, "bad"));
+  (q.tash || []).forEach((m) => add(m.idx, "tash"));
+  if (q.complete < 1) {
+    add(q.reachedWords, "stop");
+    const f = q.flat[q.reachedWords];
+    const it = f && map.get(q.from + f.a - q.seg.fromAyah);
+    if (it) it.note = "هون وقفت";
+  }
+  return [...map.values()].sort((a, b) => a.i - b.i);
+}
+const reviewButton = (items) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "review-btn"; b.textContent = "🎧 راجع أخطائي";
+  b.onclick = () => review.open(items());
+  return b;
+};
 const sabrWrongWords = (q, max) => [...new Set(q.mist.map((m) => m.idx))].sort((x, y) => x - y).slice(0, max).map((k) => `${q.flat[k].t} (${num(q.flat[k].a)})`).join("، ");
 
 /* الإعداد */
@@ -2434,6 +2536,7 @@ function sabrShowQ() {
     const ok = q.opts[q.pick].ok;
     fb.className = `sabr-fb ${ok ? "ok" : "bad"}`;
     fb.textContent = `${t(ok ? "sabrRight" : "sabrWrong")}${sabr.over && !ok ? `\n${t("sabrOver")}` : ""}\n📖 ${q.ref}`;
+    if (!ok) fb.append(reviewButton(() => [{ i: q.at, words: [], note: "الآية الصحيحة" }]));
     $("sabrNext").textContent = t(sabr.over || sabr.i === n - 1 ? "sabrSeeResult" : "sabrNextQ");
   }
 }
@@ -2470,6 +2573,7 @@ function sabrShowVoice(q, n) {
     lines.push(`📖 ${q.ref}`);
     fb.className = `sabr-fb ${clean ? "ok" : "bad"}`;
     fb.textContent = lines.join("\n");
+    if (sabrMistakes(q).length) fb.append(reviewButton(() => sabrMistakes(q)));
     $("sabrNext").textContent = t(sabr.over || sabr.i === n - 1 ? "sabrSeeResult" : "sabrNextQ");
   }
 }
@@ -2485,6 +2589,7 @@ function sabrAnswer(k) {
   sabrShowQ();
 }
 $("sabrNext").onclick = () => {
+  review.close();
   if (sabr.over || sabr.i >= sabr.qs.length - 1) sabr.phase = "result";
   else { sabr.i++; sabr.sub = "prompt"; }
   scrollTo(0, 0);
@@ -2505,6 +2610,15 @@ function sabrPaint(percent, passed, stats) {
 const SABR_KIND_KEY = { next: "sabrQNext", prev: "sabrQPrev", complete: "sabrQComplete", surah: "sabrQSurah" };
 function sabrShowResult() {
   const n = sabr.qs.length;
+  $("sabrReviewAll")?.remove();
+  const all = () => sabr.kind === "voice"
+    ? sabr.qs.filter((q) => q.asked).flatMap(sabrMistakes)
+    : sabr.qs.filter((q) => q.pick != null && !q.opts[q.pick].ok).map((q) => ({ i: q.at, words: [], note: "الآية الصحيحة" }));
+  if (all().length) {
+    const b = reviewButton(all);
+    b.id = "sabrReviewAll";
+    $("sabrAgain").parentElement.before(b);
+  }
   const add = (d, cls, text) => { const e = document.createElement("div"); e.className = cls; e.textContent = text; d.append(e); return e; };
   if (sabr.kind === "voice") {
     const asked = sabr.qs.filter((q) => q.asked);
@@ -2525,6 +2639,7 @@ function sabrShowResult() {
       add(d, "sabr-rk", `📖 ${q.ref} · ${t("sabrVAt", Math.round(q.complete * 100))}`);
       if (q.mist.length) add(d, "sabr-ra bad", `${t("sabrVWords")} ${sabrWrongWords(q, 12)}`).dir = "rtl";
       if (q.complete < 1) add(d, "sabr-ra good", `${t("sabrVStoppedAt")} ${q.flat.slice(q.reachedWords, q.reachedWords + 6).map((x) => x.t).join(" ")} …`).dir = "rtl";
+      if (sabrMistakes(q).length) d.append(reviewButton(() => sabrMistakes(q)));
       return d;
     }));
     return;
@@ -2829,6 +2944,26 @@ checkUpdate();
     if (s) mail(`تقييم التطبيق: ${s} من 5`);
   };
   $("settings").append(box);
+
+  // التقييم ظاهر بالرئيسية
+  const rate = document.createElement("section");
+  rate.className = "card home-rate";
+  rate.innerHTML = `<b>قيّم التطبيق</b>
+    <div class="hr-stars" dir="ltr">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">★</button>`).join("")}</div>
+    <small></small>`;
+  const stars = [...rate.querySelectorAll("[data-s]")], note = rate.querySelector("small");
+  const paintStars = (n) => stars.forEach((x) => x.classList.toggle("on", +x.dataset.s <= n));
+  paintStars(+store.get("myrate") || 0);
+  note.textContent = "اضغط على النجوم";
+  rate.onclick = (e) => {
+    const n = +e.target.dataset?.s;
+    if (!n) return;
+    store.set("myrate", String(n));
+    paintStars(n);
+    note.textContent = "بينفتح بريدك: اضغط «إرسال» ليوصلنا تقييمك. إذا ما انفتح، راسلنا على shrktalagha1@gmail.com";
+    mail(`تقييم التطبيق: ${n} من 5`);
+  };
+  $("findMsg").after(rate);
 
   // مشاركة نتيجة السبر
   const res = document.createElement("button");

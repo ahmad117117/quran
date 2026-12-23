@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, session } = require("electron");
+const { app, BrowserWindow, protocol, net, session, shell } = require("electron");
 const path = require("path");
 const { pathToFileURL } = require("url"); 
 require("./google-auth.cjs");
@@ -30,7 +30,10 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
   });
   win.webContents.on("will-navigate", (event, url) => {
-    if (!mine(url)) event.preventDefault();
+    if (mine(url)) return;
+    event.preventDefault();
+    // التقييم والملاحظات بيفتحوا برنامج البريد (بس لعنواننا)
+    if (String(url).startsWith("mailto:shrktalagha1@gmail.com?")) shell.openExternal(url);
   });
   // منع فتح أدوات المطوّر (F12 / Ctrl+Shift+I أو J أو C) حتى ما يكون فحص الكود والطلبات سهل من واجهة التطبيق
   win.webContents.on("before-input-event", (event, input) => {
