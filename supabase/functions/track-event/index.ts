@@ -33,6 +33,33 @@ Deno.serve(async (req) => {
     const version = String(body?.version || "unknown").slice(0, 40);
     const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
+    // ملاحظة أو تقييم من داخل التطبيق: لازم تسجيل دخول، وبحد أقصى 5 من كل نوع باليوم
+    if (scope === "feedback") {
+      const kind = body?.kind;
+      const message = String(body?.message || "").trim().slice(0, 1000);
+      const rating = kind === "rating" ? Number(body?.rating) : null;
+      if (!["note", "rating"].includes(kind) || !["android", "windows", "other"].includes(platform) ||
+          (kind === "note" && !message) || (kind === "rating" && ![1, 2, 3, 4, 5].includes(rating as number))) {
+        return reply({ error: "invalid_feedback" }, 400, origin);
+      }
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!jwt) return reply({ error: "unauthorized" }, 401, origin);
+      const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
+      const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
+      if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const recent = await db.from("app_feedback").select("id", { count: "exact", head: true })
+        .eq("user_id", identity.user.id).eq("kind", kind).gte("created_at", dayAgo);
+      if (recent.error) return reply({ error: "feedback_not_saved" }, 500, origin);
+      if ((recent.count ?? 0) >= 5) return reply({ error: "daily_limit" }, 429, origin);
+      const { error } = await db.from("app_feedback").insert({
+        user_id: identity.user.id, email: identity.user.email || "", kind, rating,
+        message: kind === "note" ? message : "", platform, version,
+      });
+      if (error) return reply({ error: "feedback_not_saved" }, 500, origin);
+      return reply({ ok: true }, 200, origin);
+    }
+
     if (scope === "app") {
       const allowedEvents = ["app_open", "login_success", "logout", "app_exit", "app_background"];
       if (!allowedEvents.includes(event_type) || !["android", "windows", "other"].includes(platform)) {

@@ -307,11 +307,16 @@
   <section class="card">
     <h3>الحسابات المسجلة</h3>
     <p class="hint">تُعرض عناوين البريد وحالة الحساب وتواريخ التسجيل والدخول فقط. كلمات المرور الأصلية لا يمكن عرضها.</p>
-    <input id="adminSearch" class="field" type="search" placeholder="ابحث بالاسم أو البريد (بهذه الصفحة)">
+    <input id="adminSearch" class="field" type="search" placeholder="ابحث بالاسم أو البريد (بكل الحسابات)">
     <div class="admin-table-wrap">
       <table class="admin-table"><thead><tr><th>الحساب</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
     </div>
     <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
+  </section>
+  <section class="card">
+    <h3>الملاحظات والتقييمات</h3>
+    <p class="hint">آخر 100 رسالة من المستخدمين.</p>
+    <div id="adminFeedback"></div>
   </section>
   <details class="card admin-more"><summary>تفاصيل استخدام التطبيق</summary>
     <h3>الحسابات</h3><div id="adminStats" class="admin-grid"></div>
@@ -339,6 +344,15 @@
   </div>
   <div id="text" dir="rtl"></div>
 </main>
+
+<div id="noteBox" role="dialog" aria-modal="true" aria-labelledby="noteTitle" hidden>
+  <form class="card">
+    <b id="noteTitle">إرسال ملاحظة</b>
+    <textarea id="noteText" class="field" rows="5" maxlength="1000" placeholder="اكتب ملاحظتك أو المشكلة اللي واجهتك"></textarea>
+    <div id="noteMsg" class="msg" role="status"></div>
+    <div class="row-btns"><button class="primary" type="submit">إرسال</button><button id="noteClose" type="button">إغلاق</button></div>
+  </form>
+</div>
 
 <div id="scrim"></div>
 <aside id="drawer" aria-label="menu">

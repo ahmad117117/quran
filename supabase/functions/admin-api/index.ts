@@ -43,6 +43,21 @@ async function accountSummary(db: ReturnType<typeof createClient>) {
   return { total, active: total - disabled, disabled, registered_30d: registered30, signed_in_30d: signedIn30, complete: false };
 }
 
+// بحث بالبريد أو الاسم بكل الحسابات (أول 100 نتيجة)
+async function searchUsers(db: ReturnType<typeof createClient>, q: string) {
+  // deno-lint-ignore no-explicit-any
+  const found: any[] = [];
+  for (let page = 1; page <= 100 && found.length < 100; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) return { data: null, error };
+    const users = data?.users || [];
+    found.push(...users.filter((u) =>
+      `${u.email || ""} ${u.user_metadata?.name || u.user_metadata?.full_name || ""}`.toLowerCase().includes(q)));
+    if (users.length < 1000) break;
+  }
+  return { data: { users: found.slice(0, 100) }, error: null };
+}
+
 Deno.serve(async (req) => {
   const origin = (req.headers.get("origin") || "null").replace(/\/$/, "");
   if (!ALLOWED_ORIGINS.has(origin)) return reply({ error: "origin_not_allowed" }, 403, origin);
@@ -65,8 +80,9 @@ Deno.serve(async (req) => {
       const url = new URL(req.url);
       const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1)));
       const perPage = 100;
+      const q = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
       const [usersResult, siteResult, appResult, appSummaryResult, account_stats] = await Promise.all([
-        db.auth.admin.listUsers({ page, perPage }),
+        q ? searchUsers(db, q) : db.auth.admin.listUsers({ page, perPage }),
         db.from("site_event_stats").select("*"),
         db.from("app_event_stats").select("*"),
         db.from("app_event_summary").select("*"),
@@ -90,7 +106,11 @@ Deno.serve(async (req) => {
       // null إذا لسا ما انضاف العرض site_visitors
       const visitorsResult = await db.from("site_visitors").select("total").maybeSingle();
       const visitors = visitorsResult.error ? null : visitorsResult.data?.total ?? 0;
-      return reply({ visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
+      // null إذا لسا ما انضاف جدول الملاحظات
+      const fb = await db.from("app_feedback").select("id,email,kind,rating,message,platform,version,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      const feedback = fb.error ? null : fb.data;
+      return reply({ feedback, q, visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
     }
 
     const body = await req.json();

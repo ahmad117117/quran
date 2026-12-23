@@ -1,5 +1,6 @@
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
+import { createFeedback } from "./feedback.js";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
 import { Browser } from "@capacitor/browser";
 import { Share } from "@capacitor/share";
@@ -418,7 +419,8 @@ async function loadAdminData() {
   if (refresh) refresh.disabled = true;
   adminMsg("جارٍ تحميل الإحصائيات والحسابات…");
   try {
-    const data = await adminRequest(`?page=${adminPage}`);
+    const q = adminQuery();
+    const data = await adminRequest(`?page=${adminPage}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
     if (seq !== adminRequestSeq || screen !== "admin") return;
 
     const account = data.account_stats || {};
@@ -500,9 +502,11 @@ async function loadAdminData() {
       row.append(actions);
       body.append(row);
     }
+    filterAdminRows();
+    renderFeedback(data.feedback);
     $("adminPage").textContent = `الصفحة ${data.page} · ${Number(account.total || 0).toLocaleString(lang === "ar" ? "ar" : "en")} حساب`;
     $("adminPrev").disabled = adminPage <= 1;
-    $("adminNext").disabled = (data.users || []).length < (data.perPage || 100);
+    $("adminNext").disabled = !!q || (data.users || []).length < (data.perPage || 100);
     adminMsg("تم تحديث البيانات.", "ok");
   } catch (error) {
     if (seq === adminRequestSeq) adminMsg(error.message || "تعذر تحميل لوحة الإدارة.", "error");
@@ -510,10 +514,38 @@ async function loadAdminData() {
     if (refresh) refresh.disabled = false;
   }
 }
-$("adminSearch").addEventListener("input", (e) => {
-  const q = e.target.value.trim().toLowerCase();
+// الفلترة الفورية للصفحة الظاهرة، وبعدها البحث على الخادم بكل الحسابات
+const adminQuery = () => $("adminSearch").value.trim().toLowerCase();
+function filterAdminRows() {
+  const q = adminQuery();
   for (const row of $("adminUsers").rows) row.hidden = !row.cells[0].textContent.toLowerCase().includes(q);
+}
+let adminSearchTimer = null;
+$("adminSearch").addEventListener("input", () => {
+  filterAdminRows();
+  clearTimeout(adminSearchTimer);
+  adminSearchTimer = setTimeout(() => { adminPage = 1; void loadAdminData(); }, 600);
 });
+function renderFeedback(list) {
+  const box = $("adminFeedback");
+  box.replaceChildren();
+  if (!list?.length) {
+    box.textContent = list ? "ما في رسائل لسا." : "جدول الملاحظات غير مهيأ. نفّذ ملف 202612230001_app_feedback.sql وانشر الوظائف.";
+    return;
+  }
+  for (const f of list) {
+    const item = document.createElement("div");
+    item.className = "fb-item";
+    const head = document.createElement("b");
+    head.textContent = f.kind === "rating" ? `${"★".repeat(f.rating)}${"☆".repeat(5 - f.rating)}` : "ملاحظة";
+    const text = document.createElement("p");
+    text.textContent = f.message || "";
+    const meta = document.createElement("small");
+    meta.textContent = [f.email, adminDate(f.created_at), f.platform, f.version].filter(Boolean).join(" · ");
+    item.append(head, text, meta);
+    box.append(item);
+  }
+}
 $("adminRefresh").addEventListener("click", () => { void loadAdminData(); });
 $("adminReset").addEventListener("click", async () => {
   if (!confirm("رح تنحذف كل إحصائيات التطبيق والموقع المسجلة (فتح التطبيق، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من الصفر.\nالحسابات نفسها ما بتتأثر.\nما في رجعة. كمّل؟")) return;
@@ -2917,9 +2949,48 @@ async function checkUpdate() {
 }
 checkUpdate();
 
+const feedback = createFeedback({
+  store,
+  userId: () => A.user()?.id || A.user()?.email || "",
+  send: async (body) => {
+    const token = await A.token();
+    if (!token) throw new Error("no session");
+    const r = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "feedback", platform: appPlatform(), version: `${__VERSION__} (${__BUILD__})`, ...body }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const res = await r.json().catch(() => ({}));
+    return { ok: r.ok && res.ok === true, status: r.status, error: res.error };
+  },
+});
+addEventListener("online", () => void feedback.flush());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void feedback.flush(); });
+setTimeout(() => void feedback.flush(), 3000);
+const sentText = (sent, ok) => (sent ? ok : sent === null ? "سجّل الدخول أولاً لترسل." : "انحفظت على جهازك، وبتنبعت تلقائياً بعدين.");
+function openNote() {
+  $("noteMsg").textContent = "";
+  $("noteBox").hidden = false;
+  $("noteText").focus();
+}
+$("noteClose").addEventListener("click", () => { $("noteBox").hidden = true; });
+addEventListener("hashchange", () => { $("noteBox").hidden = true; });
+$("noteBox").querySelector("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const message = $("noteText").value.trim();
+  if (!message) return void ($("noteMsg").textContent = "اكتب الملاحظة أولاً.");
+  const btn = e.submitter;
+  btn.disabled = true;
+  $("noteMsg").textContent = "عم ترسل…";
+  const sent = await feedback.submit({ kind: "note", message });
+  if (sent !== null) $("noteText").value = "";
+  $("noteMsg").textContent = sentText(sent, "وصلتنا ملاحظتك، جزاك الله خيراً.");
+  btn.disabled = false;
+});
+
 /* نسخة تجريبية + مشاركة وتقييم وملاحظات + الحقوق */
 (() => {
-  const mail = (subject) => { location.href = `mailto:shrktalagha1@gmail.com?subject=${encodeURIComponent(subject + " - رتل مع الاغا " + __VERSION__)}`; };
   const link = __SITE__ || __DL_BASE__;
   const pitch = "سمّع القرآن بصوتك وبدون نت بعد التثبيت، مع تنبيه لمواضع الخطأ. تطبيق «رتّل مع الآغا» مجاني:";
   // أندرويد: ورقة المشاركة الأصلية. غيره: navigator.share أو نسخ الرابط
@@ -2939,9 +3010,9 @@ checkUpdate();
   box.onclick = (e) => {
     const { a, s } = e.target.dataset || {};
     if (a === "share") share(pitch, e.target);
-    if (a === "note") mail("ملاحظة");
+    if (a === "note") openNote();
     if (a === "rate") box.querySelector("#stars").hidden = false;
-    if (s) mail(`تقييم التطبيق: ${s} من 5`);
+    if (s) void feedback.submit({ kind: "rating", rating: +s }).then((sent) => { box.querySelector("small").textContent = sentText(sent, "وصلنا تقييمك، شكراً 🤍"); });
   };
   $("settings").append(box);
 
@@ -2950,18 +3021,20 @@ checkUpdate();
   rate.className = "card home-rate";
   rate.innerHTML = `<b>قيّم التطبيق</b>
     <div class="hr-stars" dir="ltr">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">★</button>`).join("")}</div>
-    <small></small>`;
+    <small></small>
+    <button type="button" data-a="note">إرسال ملاحظة</button>`;
   const stars = [...rate.querySelectorAll("[data-s]")], note = rate.querySelector("small");
   const paintStars = (n) => stars.forEach((x) => x.classList.toggle("on", +x.dataset.s <= n));
   paintStars(+store.get("myrate") || 0);
   note.textContent = "اضغط على النجوم";
-  rate.onclick = (e) => {
+  rate.onclick = async (e) => {
+    if (e.target.dataset?.a === "note") return openNote();
     const n = +e.target.dataset?.s;
     if (!n) return;
     store.set("myrate", String(n));
     paintStars(n);
-    note.textContent = "بينفتح بريدك: اضغط «إرسال» ليوصلنا تقييمك. إذا ما انفتح، راسلنا على shrktalagha1@gmail.com";
-    mail(`تقييم التطبيق: ${n} من 5`);
+    note.textContent = "عم ترسل…";
+    note.textContent = sentText(await feedback.submit({ kind: "rating", rating: n }), "وصلنا تقييمك، شكراً 🤍");
   };
   $("tabs").before(rate);
 
