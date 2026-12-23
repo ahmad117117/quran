@@ -569,9 +569,9 @@ function route() {
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/waqf" ? "waqf" : h === "#/rights" ? "rights" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/rights" ? "rights" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
   if (screen === "admin" && !isAdminAccount()) { location.hash = ""; screen = "home"; view = null; }
-  for (const s of ["home", "downloads", "settings", "waqf", "rights", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
+  for (const s of ["home", "downloads", "settings", "rights", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -579,40 +579,18 @@ function route() {
   $("menuBtn").hidden = reading;
   document.body.classList.remove("menu");
   document.querySelectorAll("#drawer [data-go]").forEach((b) =>
-    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "waqf" ? "#/waqf" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : "")));
+    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "waqf" ? t("waqfTitle") : screen === "rights" ? "الحقوق والرخص" : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
+  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "rights" ? "الحقوق والرخص" : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
-  else if (screen === "waqf") renderWaqf();
   else if (screen === "rights") void renderRights();
   else if (screen === "sabr") renderSabr();
   else if (screen === "admin") void loadAdminData();
 }
 
 const WAQF = [["wm", "م", "\u06D8"], ["wl", "لا", "\u06D9"], ["wj", "ج", "\u06DA"], ["ws", "صلى", "\u06D6"], ["wq", "قلى", "\u06D7"], ["wt", "∴", "\u06DB"], ["wk", "س", "\u06DC"], ["wsj", "۩", ""]];
-function renderWaqf() {
-  const box = $("waqfList");
-  box.textContent = "";
-  for (const [k, letter] of WAQF) {
-    const row = document.createElement("div");
-    row.className = "waqf-row";
-    const sym = document.createElement("div");
-    sym.className = "waqf-sym";
-    sym.textContent = letter;
-    const txt = document.createElement("div");
-    const [name, desc] = t(k);
-    const b = document.createElement("b");
-    b.textContent = name;
-    const s = document.createElement("small");
-    s.textContent = desc;
-    txt.append(b, s);
-    row.append(sym, txt);
-    box.append(row);
-  }
-}
-
 async function renderRights() {
   const box = $("licText");
   if (box.textContent) return;
@@ -801,12 +779,21 @@ function jumpEffect() {
     document.body.classList.remove("jumpflash");
   }, 2600);
 }
+let lastAlarm = 0;
 function alarm(kind = "normal") {
+  if (kind !== "surah" && performance.now() - lastAlarm < 1500) return;
+  lastAlarm = performance.now();
   if (kind === "tash") {
     // زمّارة التشكيل: نغمتان قصيرتان ناعمتان صاعدتان، تختلفان عن صفارة الخطأ وعن صفارة القفز
     tone(660, 0.16, 0, 0.8, "triangle");
     tone(990, 0.22, 0.2, 0.8, "triangle");
     try { navigator.vibrate?.([70, 60, 70]); } catch {}
+    return;
+  }
+  if (kind === "surah") {
+    // زمرة "سورة تانية": أربع نقرات عالية سريعة
+    for (let i = 0; i < 4; i++) tone(i % 2 ? 700 : 1400, 0.14, i * 0.18, 0.9);
+    try { navigator.vibrate?.([120, 60, 120, 60, 120, 60, 400]); } catch {}
     return;
   }
   if (kind === "wrong") {
@@ -1068,10 +1055,10 @@ async function start() {
 }
 
 // سرعة التأكيد: كم نستنى قبل ما نحكم إنه غلط (بدل الانتظار للكلمة التالية)
-const SENS = { fast: { ms: 120, c: 0.35 }, mid: { ms: 250, c: 0.45 }, slow: { ms: 700, c: 0.6 } };
+const SENS = { fast: { ms: 100, c: 0.55 }, mid: { ms: 180, c: 0.65 }, slow: { ms: 700, c: 0.75 } };
 // وضع عرض الأخطاء: now = فوراً وقت ما تغلط، end = كلها بعد ما توقف التسميع
 const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
-const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "fast");   // الافتراضي: سريع (يردّ أول ما تغلط)
+const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // الافتراضي: متوسط (أقل إنذارات كاذبة)
 // كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
 const PRON = {
   vowels: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda"],
@@ -1175,6 +1162,46 @@ function noteWrongPosition(me, word) {
   }
 }
 
+// الكلمات اللي نطّها القارئ: منعلّمها ومننبّه مرة وحدة
+function markSkipped(me, from, to, mistakes) {
+  for (const el of $("text").querySelectorAll(".w")) {
+    const [s, a, n] = el.dataset.k.split(":").map(Number);
+    const p = wordPos({ surah: s, ayah: a, word: n });
+    if (p <= wordPos(from) || p >= wordPos(to)) continue;
+    el.classList.add("shown");
+    if (el.classList.contains("bad")) continue;
+    if (me.errMode === "end") { me.log.set(`skip:${el.dataset.k}`, { state: "confirmed", el }); continue; }
+    el.classList.add("bad");
+    mistakes.set(`skip:${el.dataset.k}`, el);
+  }
+  if (me.errMode !== "end") { alarm("wrong"); setStatus(t("listening", num(mistakes.size))); }
+}
+
+// مراقب تاني بيسمع نفس الصوت على كل المصحف: إذا القارئ انتقل لسورة تانية بيزمّر زمرة خاصة
+function watchSurah(tilawa, me, seg) {
+  try {
+    const watch = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.65 });
+    let other = 0, count = 0;
+    watch.subscribe((e) => {
+      if (e.type !== "position" || e.state !== "locked" || run !== me || me.timer) return;
+      const w = e.observed?.[0]?.word;
+      if (!w) return;
+      // البسملة مشتركة بين السور، ما منعتبرها انتقال
+      if (w.surah === seg.surah || (w.surah === 1 && w.ayah === 1) || (w.surah === 27 && w.ayah === 30)) { count = 0; return; }
+      count = w.surah === other ? count + 1 : 1;
+      other = w.surah;
+      // آيات متشابهة: ما منزمّر إذا القارئ لسا ماشي صح بالمقطع
+      if (count < 4 || performance.now() - (me.lastProgress || 0) < 3000) return;
+      count = 0;
+      alarm("surah");
+      jumpEffect();
+      setStatus(`${t("wrongReading").split(":")[0]}: ${t("surahWord")} ${sname(w.surah)}`);
+    });
+    const off = me.session.onAudio((audio) => { watch.pushAudio(audio.slice(), 16000).catch(() => {}); });
+    me.session.onEnded(() => { off(); watch.dispose(); });
+  } catch (err) { console.warn("[watch] surah watcher unavailable", err); }
+}
+
 async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const seg = segments[index];
   const session = tilawa.startMemorization(
@@ -1201,8 +1228,13 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         const coherent = c && c.surah === w.surah && c.ayah === w.ayah && w.word >= c.word && w.word - c.word <= 4;
         me.cand = coherent ? { ...c, word: w.word, count: c.count + 1 } : { surah: w.surah, ayah: w.ayah, word: w.word, count: 1 };
         const need = prev && w.ayah === prev.ayah ? 2 : 3;   // رجعة جوّا نفس الآية بتكفيها قراءتين متتابعتين
-        if (!local) { noteWrongPosition(me, w); return; }   // قفزة لآية بعيدة: صفارة "انتقلت" متل قبل
-        if (me.cand.count < need) return;                    // ننتظر تأكيد من غير صفارة
+        if (!local) {
+          // قفزة داخل المقطع: أول قراءتين ننتظر، وبعدها منلحق القارئ بدل ما نعلق
+          const gap = prev && w.surah === prev.surah ? w.ayah - prev.ayah : 0;
+          const forward = gap > 1 && gap <= 5;
+          if (me.cand.count < (forward ? 3 : 5)) { if (!forward) noteWrongPosition(me, w); return; }
+          if (forward) markSkipped(me, prev, w, mistakes);
+        } else if (me.cand.count < need) return;             // ننتظر تأكيد من غير صفارة
         rewound = w.ayah < prev.ayah || (w.ayah === prev.ayah && w.word < prev.word - 1);
       } else {
         rewound = !!prev && w.ayah === prev.ayah && w.word < prev.word - 1;
@@ -1216,6 +1248,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         if (s2 === w.surah && (a2 > w.ayah || (a2 === w.ayah && w2 >= w.word))) { x.classList.remove("tash"); x.removeAttribute("title"); me.tash.delete(id); }
       }
       me.drift = null;
+      me.lastProgress = performance.now();
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
@@ -1250,23 +1283,17 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         return;
       }
       // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
+      mistakes.delete(`skip:${el?.dataset.k}`);
       if (me.errMode === "end") {
         me.log.set(e.id, { state: e.state, due: e.due === true, el });
         return;
       }
-      if (e.state === "suspected" && e.due) {
+      if (e.state === "suspected" && e.due && (e.confidence ?? 1) >= 0.7) {
         // حذف كلمة/مقطع: القارئ كمّل بعدها، فنعتبره خطأ فوراً بدل ما نستنى لآخر التسميع
         if (!mistakes.has(e.id)) alarm(e.errorClass === "skipped_passage" ? "wrong" : "normal");
         mistakes.set(e.id, el);
         el?.classList.add("bad");
         el?.classList.remove("warn");
-      } else if (e.state === "suspected") {
-        const need = sens() === "fast" ? 0 : sens() === "mid" ? 0.6 : Infinity;
-        if (!mistakes.has(e.id) && (e.confidence ?? 1) >= need) {
-          alarm();
-          mistakes.set(e.id, el);
-          el?.classList.add("warn");
-        }
       } else if (e.state === "confirmed") {
         if (!mistakes.has(e.id)) {
           const now = performance.now();
@@ -1286,6 +1313,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   });
 
   run = me;
+  watchSurah(tilawa, me, seg);
   try {
     me.mic = await tilawa.listen(session, { prepared });
   } catch (err) {
@@ -1903,7 +1931,7 @@ function go(delta) {
 }
 $("mic").onclick = () => (run ? finish() : pendingStart ? pendingStart.cancel() : start());
 $("findBtn").onclick = startFind;
-$("waqfBtn").onclick = () => { location.hash = "#/waqf"; };
+
 $("play").onclick = togglePlay;
 $("back").onclick = () => { location.hash = ""; };
 $("prev").onclick = () => go(-1);
