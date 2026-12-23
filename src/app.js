@@ -47,13 +47,13 @@ const STR = {
     prev: "السابق", next: "التالي", updateTitle: "في نسخة جديدة من التطبيق", updateBtn: "حدّث",
     menu: "القائمة", acctSection: "الحساب", acctTitleNew: "إنشاء حساب", acctTitleLogin: "تسجيل الدخول",
     acctName: "اسم المستخدم", acctPass: "كلمة السر", acctPass2: "أعد كتابة كلمة السر", acctCreate: "إنشاء الحساب", acctLogin: "دخول",
-    acctRemember: "تذكرني على هذا الجهاز", acctForgot: "نسيت كلمة السر؟",
+    acctRemember: "تذكرني على هذا الجهاز", acctForgot: "نسيت كلمة السر؟", spamNote: "إذا لم يصلك الرمز تحقق من الرسائل غير المرغوب فيها (Spam).",
     errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
     hornTitle: "قوة صوت الصفارة", hornMid: "عادي", hornLoud: "عالي", hornMax: "أعلى شي",
-    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "بيفحص الفتحة والكسرة والضمة والشدة والمدود، حتى لو الكلمة صحيحة بحروفها. «الحركات» هو الأنسب للحفظ؛ «الحروف» بيضيف الحروف المتشابهة (س/ص، ت/ط...)؛ «كامل» بيضيف التجويد. التلوين البرتقالي = خطأ تشكيل.",
-    tashOff: "مطفي", tashVowels: "الحركات", tashLetters: "+ الحروف", tashFull: "كامل",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد. «تجويد» يضيف الغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
+    tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
     tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
     tashLvlHint: "«حاد» بيلقط حركات أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» هو الإعداد الأصلي للمحرك. غيّر وجرّب بقراءتك.",
     tashMaddDetail: (h, w) => `مدّيته ≈ ${h} حركة والمطلوب ${w}`, tashMissing: (x) => `نقصت: ${x}`, tashExtra: (x) => `زيادة: ${x}`, tashSwap: (got, want) => `قلت ${got} بدل ${want}`,
@@ -155,13 +155,13 @@ const STR = {
     prev: "Previous", next: "Next", updateTitle: "A new version is available", updateBtn: "Update",
     menu: "Menu", acctSection: "Account", acctTitleNew: "Create account", acctTitleLogin: "Sign in",
     acctName: "Username", acctPass: "Password", acctPass2: "Repeat password", acctCreate: "Create account", acctLogin: "Sign in",
-    acctRemember: "Remember me on this device", acctForgot: "Forgot password?",
+    acctRemember: "Remember me on this device", acctForgot: "Forgot password?", spamNote: "If the code doesn’t arrive, check your spam folder.",
     errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     hornTitle: "Alert volume", hornMid: "Normal", hornLoud: "Loud", hornMax: "Maximum",
-    tashTitle: "Diacritics & pronunciation check",tashHint: "Checks fatha, kasra, damma, shadda and madd even when the word's letters are right. “Vowels” suits memorisation; “+ Letters” adds look-alike letters (s/ṣ, t/ṭ…); “Full” adds tajweed. Orange = pronunciation mistake.",
-    tashOff: "Off", tashVowels: "Vowels", tashLetters: "+ Letters", tashFull: "Full",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda and madd. “Tajweed” adds ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
+    tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
     tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
     tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” is the engine's own default. Try them with your recitation.",
     tashMaddDetail: (h, w) => `held ≈ ${h} counts, needed ${w}`, tashMissing: (x) => `missing: ${x}`, tashExtra: (x) => `extra: ${x}`, tashSwap: (got, want) => `said ${got} instead of ${want}`,
@@ -494,17 +494,7 @@ async function loadAdminData() {
           await loadAdminData();
         } catch (e) { adminMsg(e.message, "error"); statusButton.disabled = false; }
       });
-      const resetButton = document.createElement("button");
-      resetButton.textContent = "رابط إعادة كلمة المرور";
-      resetButton.addEventListener("click", async () => {
-        resetButton.disabled = true;
-        try {
-          await adminRequest("", { method: "POST", body: JSON.stringify({ action: "send_password_reset", user_id: u.id }) });
-          adminMsg("إذا كان البريد صالحاً، أُرسل رابط إعادة تعيين كلمة المرور.", "ok");
-        } catch (e) { adminMsg(e.message, "error"); }
-        finally { resetButton.disabled = false; }
-      });
-      actions.append(statusButton, resetButton);
+      actions.append(statusButton);
       row.append(actions);
       body.append(row);
     }
@@ -1065,20 +1055,20 @@ const PRON = {
   letters: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
   full: undefined, // كل الأصناف
 };
-const tashMode = () => (["off", "vowels", "letters", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
+const tashMode = () => (["off", "vowels", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // مستوى دقة التشكيل: slipNeed = كم لازم الصوت المسموع يتفوّق على المكتوب (الافتراضي 5)، minConf = حد ثقة التعرّف (الافتراضي 0.75).
 // "حاد" بيلقط أكثر (وممكن يغلّط أكثر)، "هادي" بيحكم بس لما يكون متأكد. العتبات هي نقطة بداية للمعايرة على جهازك.
 const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: {}, calm: { slipNeed: 6.5, minConf: 0.85 } };
-const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
+const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "calm");
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
   const m = tashMode();
   if (m !== "off" && hasVerifier(tilawa)) {
     const lvl = TASH_LVL[tashLevel()];
-    p.pronunciation = m === "full" ? (Object.keys(lvl).length ? { ...lvl } : true) : { classes: PRON[m], ...lvl };
+    p.pronunciation = { classes: m === "full" ? [...PRON.vowels, "ghunna", "qalqalah", "tafkheem"] : PRON.vowels, ...lvl };
   }
   return p;
 };
@@ -1278,7 +1268,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         const detail = tashDetail(e);
         if (me.errMode === "end") { me.log.set(e.id, { state: "confirmed", pron: e.errorClass, detail, el }); return; }
         markTash(me, e.id, e.errorClass, el, detail);
-        if (TASH_BEEP) alarm("tash");
+        if (TASH_BEEP && PRON.vowels.includes(e.errorClass)) alarm("tash");
         if (run === me) setStatus(tashText(e.errorClass, detail));
         return;
       }
@@ -1879,7 +1869,7 @@ function buildSegs() {
     buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
-  seg($("segTash"), [["off", t("tashOff")], ["vowels", t("tashVowels")], ["letters", t("tashLetters")], ["full", t("tashFull")]], tashMode(), (v) => {
+  seg($("segTash"), [["off", t("tashOff")], ["vowels", t("tashVowels")], ["full", t("tashFull")]], tashMode(), (v) => {
     store.set("tash", v);
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));

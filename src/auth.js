@@ -1,6 +1,7 @@
 // تسجيل الدخول عبر Supabase Auth (REST مباشرة، بدون مكتبات):
 // كود تحقق بالبريد + كلمة سر + دخول جوجل
 import { Browser } from "@capacitor/browser";
+import { AppLauncher } from "@capacitor/app-launcher";
 import { App } from "@capacitor/app";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 
@@ -182,9 +183,11 @@ if (isNative) {
 // بنفتح المتصفح الأساسي للجوال (كروم عادةً) مو التبويب الداخلي: كابسيتور بيفتح أي رابط خارجي
 // عبر Intent للمتصفح الافتراضي. وإذا فشل لأي سبب بنرجع للتبويب الداخلي.
 async function openSystemBrowser(url) {
-  // Browser.open يفتح Custom Tab / متصفح النظام؛ location.href يبقي المستخدم غالباً داخل WebView.
-  try { await Browser.open({ url }); }
-  catch { location.href = url; }
+  // AppLauncher بيفتح المتصفح الافتراضي نفسه؛ Browser.open بيفتح تبويب جوّا التطبيق (احتياط فقط)
+  try {
+    const { completed } = await AppLauncher.openUrl({ url });
+    if (!completed) await Browser.open({ url });
+  } catch { await Browser.open({ url }); }
 }
 async function googleNative() {
   fail("cancel");                                   // أي محاولة قديمة معلّقة تنتهي
