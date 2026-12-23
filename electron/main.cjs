@@ -10,6 +10,8 @@ protocol.registerSchemesAsPrivileged([
 
 const root = path.join(__dirname, "..", "www");
 
+app.setAppUserModelId("com.tasmee.quran"); // ليظهر إشعار الورد على ويندوز
+
 app.whenReady().then(() => {
   protocol.handle("app", (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, "") || "index.html";
@@ -23,7 +25,7 @@ app.whenReady().then(() => {
   };
   session.defaultSession.setPermissionRequestHandler((wc, perm, done, details) => {
     const requestingUrl = details?.requestingUrl || wc.getURL();
-    done(mine(requestingUrl) && (perm === "media" || perm === "screen-wake-lock"));
+    done(mine(requestingUrl) && (perm === "media" || perm === "screen-wake-lock" || perm === "notifications"));
   });
   const win = new BrowserWindow({
     width: 900, height: 900, autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),

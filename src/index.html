@@ -59,9 +59,9 @@
     </div>
   </section>
   <button id="resume" class="resume" hidden></button>
+  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"></label>
   <div class="findwrap"><button id="findBtn" class="findbig" type="button" aria-label="بحث بالقراءة"><svg><use href="#i-mic"/></svg><span data-i="micFind"></span></button></div>
   <p id="findMsg" class="findmsg" hidden></p>
-  <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" data-ph="search" autocomplete="off"></label>
   <nav id="tabs" class="seg">
     <button data-tab="surahs" class="on" data-i="surahs"></button>
     <button data-tab="juz" data-i="juz"></button>
@@ -69,6 +69,9 @@
   </nav>
   <div id="list"></div>
 </main>
+
+<!-- الورد اليومي -->
+<main id="wird" class="screen" hidden></main>
 
 <!-- السبر (اختبار الحفظ) -->
 <main id="sabr" class="screen" hidden>
@@ -345,6 +348,7 @@
   </div>
   <nav class="d-items">
     <button data-go="" class="on"><svg><use href="#i-book"/></svg><span data-i="navQuran"></span></button>
+    <button data-go="#/wird"><svg><use href="#i-bookmark"/></svg><span data-i="navWird"></span></button>
     <button data-go="#/sabr"><svg><use href="#i-quiz"/></svg><span data-i="navSabr"></span></button>
     <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
     <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>

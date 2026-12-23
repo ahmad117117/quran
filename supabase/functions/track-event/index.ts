@@ -44,6 +44,11 @@ Deno.serve(async (req) => {
       const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
       const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
       if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
+      // نفس الحدث من نفس الحساب بينحسب مرة كل 10 دقائق (حتى ما تتضخم الإحصائيات أو قاعدة البيانات)
+      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const recent = await db.from("app_events").select("id", { count: "exact", head: true })
+        .eq("user_id", identity.user.id).eq("event_type", event_type).gte("created_at", since);
+      if (!recent.error && (recent.count ?? 0) > 0) return reply({ ok: true }, 200, origin);
       const { error } = await db.from("app_events").insert({
         user_id: identity.user.id, event_type, platform, version,
       });
@@ -56,6 +61,10 @@ Deno.serve(async (req) => {
         !["android", "windows", "other"].includes(platform) || !/^[a-f0-9-]{20,80}$/i.test(visitor_key)) {
       return reply({ error: "invalid_event" }, 400, origin);
     }
+    // سقف عام لأحداث الموقع بالدقيقة، لتخفيف الإغراق بمعرّفات زوار مزيفة
+    const minuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
+    const burst = await db.from("site_events").select("id", { count: "exact", head: true }).gte("created_at", minuteAgo);
+    if (!burst.error && (burst.count ?? 0) >= 120) return reply({ ok: true }, 200, origin);
     const { error } = await db.from("site_events").insert({ event_type, platform, version, visitor_key });
     if (error && error.code !== "23505") return reply({ error: "event_not_saved" }, 500, origin);
     return reply({ ok: true }, 200, origin);

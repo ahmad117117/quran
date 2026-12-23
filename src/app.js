@@ -44,7 +44,7 @@ const STR = {
   ar: {
     app: "رتل مع الاغا", sub: "سمّع من حفظك وتلقَّ تصحيحاً فورياً",
     surahs: "السور", juz: "الأجزاء", pages: "الصفحات", search: "ابحث…",
-    resume: (x) => `متابعة: ${x}`, navQuran: "المصحف", navDl: "التحميلات", navSet: "الإعدادات",
+    resume: (x) => `متابعة: ${x}`, navQuran: "المصحف", navDl: "التحميلات", navWird: "الورد اليومي", navSet: "الإعدادات",
     surahWord: "سورة", juzWord: "الجزء", pageWord: "صفحة", ayahsWord: "آية", meccan: "مكية", medinan: "مدنية",
     prev: "السابق", next: "التالي", updateTitle: "في نسخة جديدة من التطبيق", updateBtn: "حدّث",
     menu: "القائمة", acctSection: "الحساب", acctTitleNew: "إنشاء حساب", acctTitleLogin: "تسجيل الدخول",
@@ -152,7 +152,7 @@ const STR = {
   en: {
     app: "رتل مع الاغا", sub: "Recite from memory and get instant correction",
     surahs: "Surahs", juz: "Juz", pages: "Pages", search: "Search…",
-    resume: (x) => `Continue: ${x}`, navQuran: "Quran", navDl: "Downloads", navSet: "Settings",
+    resume: (x) => `Continue: ${x}`, navQuran: "Quran", navDl: "Downloads", navWird: "Daily Wird", navSet: "Settings",
     surahWord: "Surah", juzWord: "Juz", pageWord: "Page", ayahsWord: "ayahs", meccan: "Meccan", medinan: "Medinan",
     prev: "Previous", next: "Next", updateTitle: "A new version is available", updateBtn: "Update",
     menu: "Menu", acctSection: "Account", acctTitleNew: "Create account", acctTitleLogin: "Sign in",
@@ -329,7 +329,6 @@ function showList() {
 }
 
 function renderHome() {
-  wird.paint();
   showList();
   const last = store.get("last");
   const mk = getMark();
@@ -562,9 +561,9 @@ function route() {
   const m = h.match(/^#\/(p|s)\/(\d+)$/);
   const n = m && +m[2];
   view = m && n >= 1 && n <= (m[1] === "p" ? 604 : 114) ? { type: m[1], n } : null;
-  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/rights" ? "rights" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : "home";
+  screen = view ? "reader" : h === "#/downloads" ? "downloads" : h === "#/settings" ? "settings" : h === "#/rights" ? "rights" : h === "#/admin" ? "admin" : h === "#/sabr" ? "sabr" : h === "#/wird" ? "wird" : "home";
   if (screen === "admin" && !isAdminAccount()) { location.hash = ""; screen = "home"; view = null; }
-  for (const s of ["home", "downloads", "settings", "rights", "reader", "admin", "sabr"]) $(s).hidden = s !== screen;
+  for (const s of ["home", "downloads", "settings", "rights", "reader", "admin", "sabr", "wird"]) $(s).hidden = s !== screen;
   const reading = screen === "reader";
   document.body.classList.toggle("reading", reading);
   $("bar").hidden = $("back").hidden = $("hide").hidden = !reading;
@@ -572,14 +571,15 @@ function route() {
   $("menuBtn").hidden = reading;
   document.body.classList.remove("menu");
   document.querySelectorAll("#drawer [data-go]").forEach((b) =>
-    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : "")));
+    b.classList.toggle("on", b.dataset.go === (screen === "downloads" ? "#/downloads" : screen === "settings" ? "#/settings" : screen === "admin" ? "#/admin" : screen === "sabr" ? "#/sabr" : screen === "wird" ? "#/wird" : "")));
   scrollTo(0, 0);
   if (reading) return renderReader();
-  $("title").textContent = screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "rights" ? "الحقوق والرخص" : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
+  $("title").textContent = screen === "wird" ? t("navWird") : screen === "downloads" ? t("downloads") : screen === "settings" ? t("settings") : screen === "rights" ? "الحقوق والرخص" : screen === "admin" ? "لوحة الإدارة" : screen === "sabr" ? t("navSabr") : t("app");
   if (screen === "home") renderHome();
   else if (screen === "downloads") renderDownloads();
   else if (screen === "rights") void renderRights();
   else if (screen === "sabr") renderSabr();
+  else if (screen === "wird") wird.paint();
   else if (screen === "admin") void loadAdminData();
 }
 
@@ -1608,11 +1608,11 @@ const review = createReview({
 });
 
 // الورد اليومي: بينحسب من آيات التسميع والسبر الصوتي
-const wird = createWird({ store, num, anchor: $("resume") });
+const wird = createWird({ store, num, root: $("wird"), juzStartPage: data.juz.map((id) => pageOf[id - 1]), pageOf });
 // الآيات اللي وصل لآخر كلمة فيها
-const recitedAyat = () => new Set([...$("text").querySelectorAll(".w.shown")]
+const recitedAyat = () => [...new Set([...$("text").querySelectorAll(".w.shown")]
   .filter((el) => +el.dataset.k.split(":")[2] === ayahs[+el.dataset.x].words.length)
-  .map((el) => el.dataset.x)).size;
+  .map((el) => +el.dataset.x))];
 
 // ملخص التسميع: علامة كبيرة + زر المراجعة
 function hideResult() { $("tasmeeResult")?.remove(); }
@@ -2341,7 +2341,7 @@ async function sabrFinishQ(r, how) {
   q.tash = [...r.tash.values()];
   q.heard = r.heard;
   q.complete = q.reachedWords / q.total;
-  wird.add(q.offs.filter((off, k) => off + ayahs[q.from + k].words.length <= q.reachedWords).length);
+  wird.add(q.offs.flatMap((off, k) => (off + ayahs[q.from + k].words.length <= q.reachedWords ? [q.from + k] : [])));
   let gaveUp = how === "skip" || how === "idle";
   if (how === "done") { if (q.complete >= 0.8) q.complete = 1; else gaveUp = true; }   // قال "خلصت" وهو قريب: منعتبره خلّص
   q.gaveUp = gaveUp;
@@ -2963,7 +2963,7 @@ checkUpdate();
     note.textContent = "بينفتح بريدك: اضغط «إرسال» ليوصلنا تقييمك. إذا ما انفتح، راسلنا على shrktalagha1@gmail.com";
     mail(`تقييم التطبيق: ${n} من 5`);
   };
-  $("findMsg").after(rate);
+  $("tabs").before(rate);
 
   // مشاركة نتيجة السبر
   const res = document.createElement("button");
