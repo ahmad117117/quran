@@ -89,7 +89,7 @@ const STR = {
     audioFail: "تعذّر تشغيل الصوت. تأكد من النت، أو نزّل السورة من التحميلات للاستماع بدون نت",
     dlProgress: (d, n) => `تنزيل… ${d} / ${n}`, dlDone: "تم التنزيل ✓ صار يشتغل بدون نت", dlStopped: "توقف التنزيل",
     dlFail: "فشل التنزيل. تأكد من النت وجرّب مرة ثانية", dlStorage: (m) => `خطأ بالتخزين: ${m}`,
-    downloads: "التحميلات", settings: "الإعدادات", reciter: "القارئ",
+    downloads: "التحميلات", settings: "الإعدادات", reciter: "القارئ", speed: "سرعة التلاوة",
     summary: (c, b, tot) => `السور المنزّلة لهذا القارئ: ${c} / ${num(114)}\nحجمها: ${b}\nكل التحميلات على الجهاز: ${tot}`,
     dlAll: "تنزيل الكل", stopAll: "إيقاف", delAll: "حذف المنزَّل",
     confirmAll: "رح ينزّل القرآن كامل لهذا القارئ، وممكن يوصل لمئات الميغابايت. تكمّل؟",
@@ -185,7 +185,7 @@ const STR = {
     audioFail: "Couldn't play audio. Check your connection, or download the surah in Downloads for offline listening",
     dlProgress: (d, n) => `Downloading… ${d} / ${n}`, dlDone: "Downloaded ✓ works offline now", dlStopped: "Download stopped",
     dlFail: "Download failed. Check your connection and try again", dlStorage: (m) => `Storage error: ${m}`,
-    downloads: "Downloads", settings: "Settings", reciter: "Reciter",
+    downloads: "Downloads", settings: "Settings", reciter: "Reciter", speed: "Playback speed",
     summary: (c, b, tot) => `Surahs downloaded for this reciter: ${c} / ${num(114)}\nSize: ${b}\nAll downloads on this device: ${tot}`,
     dlAll: "Download all", stopAll: "Stop", delAll: "Delete downloads",
     confirmAll: "This will download the whole Quran for this reciter, possibly several hundred MB. Continue?",
@@ -1481,6 +1481,15 @@ async function finish(me = run, completed = false) {
 const CDN = "https://cdn.islamic.network/quran/audio";
 const BITRATES = [64, 128];   // نجرّب الأخف أولاً
 const urlOf = (rec, n, br) => `${CDN}/${br}/${rec}/${n}.mp3`;
+// الجودة اللي اشتغلت لهالقارئ آخر مرة بتتجرّب أولاً (بدل طلب فاشل قبل كل آية)
+const bitratesFor = (rec) => {
+  const last = Number(store.get(`br:${rec}`));
+  return BITRATES.includes(last) ? [last, ...BITRATES.filter((b) => b !== last)] : BITRATES;
+};
+const rememberBr = (rec, src) => {
+  const br = BITRATES.find((b) => String(src).includes(`/${b}/${rec}/`));
+  if (br) store.set(`br:${rec}`, String(br));
+};
 
 const idb = new Promise((res) => {
   try {
@@ -1691,12 +1700,13 @@ function setReciter(id) {
 async function ayahSources(i) {   // مصادر صوت الآية للقارئ المختار: المحمّل أولاً ثم النت
   const rec = currentReciter();
   let blob = null;
-  try { blob = await dbGet(`${rec}:${i + 1}`); } catch {}
+  try { blob = await ayahBlob(rec, i + 1); } catch {}
   const local = blob ? URL.createObjectURL(blob) : null;
-  return { urls: [...(local ? [local] : []), ...BITRATES.map((br) => urlOf(rec, i + 1, br))], free: () => { if (local) URL.revokeObjectURL(local); } };
+  return { urls: [...(local ? [local] : []), ...bitratesFor(rec).map((br) => urlOf(rec, i + 1, br))], free: () => { if (local) URL.revokeObjectURL(local); } };
 }
 const review = createReview({
   ayahs, ayahSources, num, label: (x) => sname(x),
+  prefetch: (i) => prefetchAyah(currentReciter(), i + 1), applySpeed,
   reciterName: () => reciterName(RECITERS.find((r) => r[0] === currentReciter())),
   onOpen: () => stopPlay(),
   // "قلتها صح": بيوصل للإدارة المكان واللي سمعه التطبيق (بدون أي صوت)
@@ -1748,6 +1758,35 @@ function showResult() {
   $("bar").prepend(d);
 }
 
+/* ---------- تحميل الآية التالية مسبقاً ---------- */
+const ahead = new Map();   // "القارئ:رقم الآية" → وعد بملف الصوت (بالذاكرة بس)
+function prefetchAyah(rec, n) {
+  const key = `${rec}:${n}`;
+  if (n > ayahs.length || ahead.has(key)) return;
+  const job = dbGet(key).then((b) => b || fetchAyah(rec, n)).catch(() => null);
+  ahead.set(key, job);
+  job.then((b) => { if (!b && ahead.get(key) === job) ahead.delete(key); });   // فشل: منرجع نجرّب بعدين
+  while (ahead.size > 4) ahead.delete(ahead.keys().next().value);
+}
+const ayahBlob = async (rec, n) => (await ahead.get(`${rec}:${n}`)) || dbGet(`${rec}:${n}`);
+
+/* ---------- سرعة التلاوة ---------- */
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const currentSpeed = () => (SPEEDS.includes(Number(store.get("speed"))) ? Number(store.get("speed")) : 1);
+const applySpeed = (el) => { el.defaultPlaybackRate = el.playbackRate = currentSpeed(); };
+function fillSpeeds() {
+  document.querySelectorAll("select.speed").forEach((sel) => {
+    sel.replaceChildren(...SPEEDS.map((v) => new Option(`${v}×`, String(v))));
+    sel.value = String(currentSpeed());
+    sel.setAttribute("aria-label", t("speed"));
+    sel.onchange = () => {
+      store.set("speed", sel.value);
+      document.querySelectorAll("select.speed").forEach((s) => { s.value = sel.value; });
+      applySpeed(pa);   // بيتغيّر فوراً حتى والصوت شغّال
+    };
+  });
+}
+
 /* ---------- الاستماع ---------- */
 const pa = new Audio();
 let playing = null;
@@ -1772,8 +1811,9 @@ async function playOne(i, me) {
   me.last = i;
   markPlaying(ayahs[i]);
   const rec = currentReciter();
+  if (i < rng.to) prefetchAyah(rec, i + 2);
   let blob = null;
-  try { blob = await dbGet(`${rec}:${i + 1}`); } catch {}
+  try { blob = await ayahBlob(rec, i + 1); } catch {}
   if (playing !== me) return false;
   const local = blob ? URL.createObjectURL(blob) : null;
   return new Promise((resolve) => {
@@ -1793,7 +1833,8 @@ async function playOne(i, me) {
     };
     const abort = () => finishOne(false);
     me.abort = abort;
-    const next = () => (tried < BITRATES.length ? urlOf(rec, i + 1, BITRATES[tried++]) : null);
+    const order = bitratesFor(rec);
+    const next = () => (tried < order.length ? urlOf(rec, i + 1, order[tried++]) : null);
     const failSource = (id, src) => {
       if (settled || id !== sourceId) return;
       const fallback = next();
@@ -1807,9 +1848,10 @@ async function playOne(i, me) {
         return;
       }
       const id = ++sourceId;
-      pa.onended = () => { if (id === sourceId) finishOne(true); };
+      pa.onended = () => { if (id === sourceId) { rememberBr(rec, src); finishOne(true); } };
       pa.onerror = () => failSource(id, pa.currentSrc || pa.src);
       pa.src = src;
+      applySpeed(pa);
       const attempt = pa.play();
       if (attempt?.then) attempt.catch(() => {
         // play() يمكن أن يرفض حتى بدون حدث error؛ لا نترك الوعد والواجهة معلّقين.
@@ -1844,7 +1886,7 @@ let job = null;        // { rec, surah, stop, done, total }
 let allCtl = null;     // تنزيل كل السور
 
 async function fetchAyah(rec, n, signal) {
-  for (const br of BITRATES) {
+  for (const br of bitratesFor(rec)) {
     if (signal?.aborted) return null;
     const ctl = new AbortController();
     const abortFromJob = () => ctl.abort();
@@ -1852,7 +1894,7 @@ async function fetchAyah(rec, n, signal) {
     const timer = setTimeout(() => ctl.abort(), 20000);
     try {
       const r = await fetch(urlOf(rec, n, br), { signal: ctl.signal });
-      if (r.ok) return await r.blob();
+      if (r.ok) { const b = await r.blob(); store.set(`br:${rec}`, String(br)); return b; }
     } catch {
       if (signal?.aborted) return null;
     } finally {
@@ -2074,6 +2116,7 @@ function applyLang() {
   document.querySelectorAll("[data-ph]").forEach((el) => { el.placeholder = t(el.dataset.ph); });
   document.title = t("app");
   fillReciters();
+  fillSpeeds();
   buildSegs();
   renderAuth();
   route();
@@ -2297,8 +2340,9 @@ const sabrPolicy = () => ({ confirm: { after: "delay", ms: SENS[sens()].ms }, mi
 // تشغيل آية بصوت الشيخ (من التحميلات إذا موجودة، وإلا من النت). بيرجع true لما تخلص.
 async function sabrPlayAyah(i, r) {
   const rec = currentReciter();
+  prefetchAyah(rec, i + 2);
   let blob = null;
-  try { blob = await dbGet(`${rec}:${i + 1}`); } catch {}
+  try { blob = await ayahBlob(rec, i + 1); } catch {}
   if (r.dead) return false;
   const local = blob ? URL.createObjectURL(blob) : null;
   return new Promise((resolve) => {
@@ -2313,14 +2357,16 @@ async function sabrPlayAyah(i, r) {
     };
     const abort = () => finishOne(false);
     r.abortAudio = abort;
-    const nextSrc = () => (tried < BITRATES.length ? urlOf(rec, i + 1, BITRATES[tried++]) : null);
+    const order = bitratesFor(rec);
+    const nextSrc = () => (tried < order.length ? urlOf(rec, i + 1, order[tried++]) : null);
     const tryPlay = (src) => {
       if (!src || settled) return finishOne(false);
       const id = ++sid;
       const fail = () => { if (settled || id !== sid) return; const f = nextSrc(); if (f) tryPlay(f); else finishOne(false); };
-      pa.onended = () => { if (id === sid) finishOne(true); };
+      pa.onended = () => { if (id === sid) { rememberBr(rec, src); finishOne(true); } };
       pa.onerror = fail;
       pa.src = src;
+      applySpeed(pa);
       const p = pa.play();
       if (p?.catch) p.catch(fail);
     };
