@@ -50,6 +50,8 @@ jobs:
       - run: npm ci
       - run: node scripts/build.mjs
         env: { TIER: lite, DL_BASE: "${{ secrets.SITE_URL }}" }
+      - name: فحص تلقائي بالمتصفح (الواجهة وإقلاع المحرك)
+        run: npx playwright install --with-deps chromium && node tests/ui.mjs
       - name: حزمة التحديث المباشر
         run: node scripts/ota.mjs
         env: { OTA_PRIVATE_KEY: "${{ secrets.OTA_PRIVATE_KEY }}" }
