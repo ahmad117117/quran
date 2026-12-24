@@ -44,6 +44,8 @@ app.whenReady().then(() => {
   });
   win.webContents.on("devtools-opened", () => win.webContents.closeDevTools());
   win.loadURL("app://quran/index.html");
+  // التحديث التلقائي: بينزل بالخلفية وبيتثبّت لما يتسكّر التطبيق
+  if (app.isPackaged) require("electron-updater").autoUpdater.checkForUpdatesAndNotify().catch(() => {});
 });
 
 app.on("window-all-closed", () => app.quit());

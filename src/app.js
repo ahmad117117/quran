@@ -1,6 +1,8 @@
 import { isBehind, isCoherent, gate } from "./follow.js";
-import { createFlags, createReporter } from "./flags.js";
+import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
+import { createMap } from "./hmap.js";
+import { liveUpdate, appReady } from "./update.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
@@ -427,10 +429,15 @@ async function loadAdminData() {
     if (seq !== adminRequestSeq || screen !== "admin") return;
 
     void inbox.load();
+    renderAdminFlags(data.off_mask);
     const account = data.account_stats || {};
     const accountBox = $("adminStats");
     accountBox.replaceChildren();
     addAdminStat(accountBox, "إجمالي الحسابات المسجلة", account.total);
+    if (Number.isInteger(data.deleted_accounts)) {
+      addAdminStat(accountBox, "كل من سجّل من الأول", account.total + data.deleted_accounts);
+      addAdminStat(accountBox, "حذفوا حسابهم", data.deleted_accounts);
+    }
     addAdminStat(accountBox, "الحسابات المفعّلة", account.active);
     addAdminStat(accountBox, "الحسابات المعطّلة", account.disabled);
     addAdminStat(accountBox, "حسابات سُجّلت آخر 30 يوماً", account.registered_30d);
@@ -533,6 +540,19 @@ $("adminSearch").addEventListener("input", () => {
 function renderFeedback(list) {
   const box = $("adminFeedback");
   box.replaceChildren();
+  // ملخص "قلتها صح": المكان وعدد الأشخاص (من آخر 100 رسالة)
+  const spots = new Map();
+  for (const f of list || []) {
+    const [tag, spot, speed] = String(f.message || "").split(" | ");
+    if (tag !== "✅ بلاغ صح") continue;
+    const k = `${spot} (${speed})`;
+    spots.set(k, (spots.get(k) || new Set()).add(f.email));
+  }
+  if (spots.size) {
+    const p = document.createElement("p");
+    p.textContent = "بلاغات «قلتها صح» (سورة:آية:كلمة): " + [...spots].sort((a, b) => b[1].size - a[1].size).slice(0, 10).map(([k, v]) => `${k} × ${v.size}`).join("، ");
+    box.append(p);
+  }
   if (!list?.length) {
     box.textContent = list ? "ما في رسائل لسا." : "جدول الملاحظات غير مهيأ. نفّذ ملف 202612230001_app_feedback.sql وانشر الوظائف.";
     return;
@@ -549,6 +569,26 @@ function renderFeedback(list) {
     item.append(head, text, meta);
     box.append(item);
   }
+}
+function renderAdminFlags(mask) {
+  const root = $("adminFlags");
+  if (!Number.isInteger(mask)) { root.textContent = "نفّذ ملف 202612240001_support.sql وانشر الوظائف."; return; }
+  root.replaceChildren(...FEATURES.map(([, label], i) => {
+    const row = document.createElement("label"), box = document.createElement("input");
+    row.className = "remember";
+    box.type = "checkbox";
+    box.checked = !(mask & (1 << i));
+    box.onchange = async () => {
+      const next = box.checked ? mask & ~(1 << i) : mask | (1 << i);
+      try {
+        await adminRequest("", { method: "POST", body: JSON.stringify({ action: "set_off", mask: next }) });
+        renderAdminFlags(next);
+        adminMsg(`${label}: ${box.checked ? "شغّالة" : "متوقفة"}`);
+      } catch (e) { box.checked = !box.checked; adminMsg(e.message); }
+    };
+    row.append(box, label);
+    return row;
+  }));
 }
 const inbox = createInbox({ request: adminRequest, root: $("adminInbox") });
 $("adminAskRate").addEventListener("click", async () => {
@@ -1359,6 +1399,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       }
       // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
       mistakes.delete(`skip:${el?.dataset.k}`);
+      if (el) el.dataset.heard = e.observed || "";
       if (me.errMode === "end") {
         me.log.set(e.id, { state: e.state, due: e.due === true, el });
         return;
@@ -1435,6 +1476,7 @@ async function finish(me = run, completed = false) {
     try { await me.mic?.stop?.(); } catch {}
     if (me.errMode === "end") await new Promise((r) => setTimeout(r, 300));   // نستنى آخر قرارات المحرك قبل ما نعرض الأخطاء
     try { flushDeferred(me); } catch {}
+    try { hmap.add(ayat, readerMistakes().map((m) => m.i)); } catch {}
     try { me.session?.dispose?.(); } catch {}
     if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
     if (completed && me.index + 1 < segments.length) {
@@ -1678,10 +1720,14 @@ const review = createReview({
   ayahs, ayahSources, num, label: (x) => sname(x),
   reciterName: () => reciterName(RECITERS.find((r) => r[0] === currentReciter())),
   onOpen: () => stopPlay(),
+  // "قلتها صح": بيوصل للإدارة المكان واللي سمعه التطبيق (بدون أي صوت)
+  onReport: (i, w) => feedback.submit({ kind: "note", message: `✅ بلاغ صح | ${ayahs[i].s}:${ayahs[i].a}:${w.w} | ${sens()} | ${w.kind} | ${w.heard}` }),
 });
 
 // الورد اليومي: بينحسب من آيات التسميع والسبر الصوتي
 const wird = createWird({ store, num, root: $("wird"), juzStartPage: data.juz.map((id) => pageOf[id - 1]), pageOf });
+const hmap = createMap({ store, ayahs, name: (s) => sname(s), num });
+$("mapBtn").addEventListener("click", () => { document.body.classList.remove("menu"); hmap.open(); });
 // الآيات اللي وصل لآخر كلمة فيها
 const recitedAyat = () => [...new Set([...$("text").querySelectorAll(".w.shown")]
   .filter((el) => +el.dataset.k.split(":")[2] === ayahs[+el.dataset.x].words.length)
@@ -1694,7 +1740,7 @@ function readerMistakes() {
   for (const el of $("text").querySelectorAll(".w.bad, .w.tash")) {
     const i = +el.dataset.x, w = +el.dataset.k.split(":")[2];
     if (!map.has(i)) map.set(i, { i, words: [] });
-    map.get(i).words.push({ w, kind: el.classList.contains("bad") ? "bad" : "tash" });
+    map.get(i).words.push({ w, kind: el.classList.contains("bad") ? "bad" : "tash", heard: el.dataset.heard || "" });
   }
   return [...map.values()].sort((a, b) => a.i - b.i);
 }
@@ -2539,6 +2585,7 @@ $("sbSur").onchange = () => { sabrCfg.sur = clampInt($("sbSur").value, 1, 114, 1
 $("sabrStop").onchange = (e) => { sabrCfg.stop = e.target.checked; sabrSave(); };
 
 async function sabrStartQuiz() {
+  if (flags.off("sabr")) return void alert("السبر متوقف مؤقتاً للصيانة");
   const msg = $("sabrSetMsg"), btn = $("sabrStart");
   if (finder) await stopFind();
   stopPlay();
@@ -2977,6 +3024,7 @@ async function openSite(url) {
 async function checkUpdate() {
   if (!__DL_BASE__ || __BUILD__ === "0") return;
   try {
+    if (window.Capacitor?.getPlatform?.() === "android" && await liveUpdate(__DL_BASE__, __BUILD__)) return;
     // ملف صغير بينشره Render بجانب الـ apk/exe (مو GitHub: عشان يشتغل بسوريا بدون VPN)
     const r = await fetch(`${__DL_BASE__}/${isDesktop ? "windows" : "android"}.json`, { cache: "no-store" });
     if (!r.ok) return;
@@ -3017,7 +3065,7 @@ setTimeout(() => void feedback.flush(), 3000);
 const sentText = (sent, ok) => (sent ? ok : sent === null ? "سجّل الدخول أولاً لترسل." : "انحفظت على جهازك، وبتنبعت تلقائياً بعدين.");
 const support = createSupport({
   box: $("noteBox"), button: $("support"), busy: () => !!run,
-  onRound: (n) => { ratingRound = n; maybeAskRating(); },
+  onRound: (n, mask) => { flags.setMask(mask); ratingRound = n; maybeAskRating(); },
   call: async (body) => {
     const token = await A.token();
     if (!token) return null;
@@ -3032,6 +3080,26 @@ const support = createSupport({
   },
 });
 const openNote = () => support.open();
+async function deleteAccount(btn) {
+  if (run || !confirm("رح ينحذف حسابك ورسائلك نهائياً. متأكد؟") || !confirm("آخر تأكيد: ما فينا نرجّع الحساب بعد الحذف.")) return;
+  btn.disabled = true;
+  try {
+    const token = await A.token();
+    const r = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "account_delete" }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) throw new Error();
+    A.clear();
+    location.hash = "";
+    location.reload();
+  } catch {
+    btn.disabled = false;
+    alert("ما انحذف الحساب. تأكد من النت وجرّب مرة تانية.");
+  }
+}
 let ratingRound = 0, maybeAskRating = () => {};
 $("noteClose").addEventListener("click", () => { $("noteBox").hidden = true; });
 addEventListener("hashchange", () => { $("noteBox").hidden = true; });
@@ -3052,11 +3120,12 @@ addEventListener("hashchange", () => { $("noteBox").hidden = true; });
   box.className = "card app-info";
   box.innerHTML = `<b>نسخة تجريبية</b><p>قد تظهر بعض الأخطاء، وملاحظاتكم تساعدنا على تحسين التطبيق.</p>
     <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
-    <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small>`;
+    <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small><button type="button" data-a="delete">حذف حسابي</button>`;
   box.onclick = (e) => {
     const { a, s } = e.target.dataset || {};
     if (a === "share") share(pitch, e.target);
     if (a === "note") openNote();
+    if (a === "delete") void deleteAccount(e.target);
   };
   $("settings").append(box);
 })();
@@ -3098,3 +3167,5 @@ $("support").addEventListener("click", () => { if (!run) openNote(); });   // م
   addEventListener("hashchange", () => { box.hidden = true; maybe(); });
   setTimeout(() => { void support.sync().then(maybe); }, 4000);
 })();
+
+if (window.Capacitor?.getPlatform?.() === "android") appReady();   // وصلنا للآخر = النسخة سليمة

@@ -30,7 +30,8 @@ Deno.serve(async (req) => {
     const scope = body?.scope || "site";
     const event_type = body?.event_type;
     const platform = body?.platform;
-    const version = String(body?.version || "unknown").slice(0, 40);
+    const rawVersion = String(body?.version || "unknown").slice(0, 40);
+    const version = /^[0-9.]{1,20}$/.test(rawVersion) ? rawVersion : "unknown";
     const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
     // ملاحظة أو تقييم من داخل التطبيق: لازم تسجيل دخول، وبحد أقصى 5 من كل نوع باليوم
@@ -48,15 +49,37 @@ Deno.serve(async (req) => {
       const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
       if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
       const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const recent = await db.from("app_feedback").select("id", { count: "exact", head: true })
+      // بلاغات "قلتها صح" إلها حصة لحالها، مشان ما تخلّص حصة الملاحظات
+      const isReport = kind === "note" && message.startsWith("✅");
+      let query = db.from("app_feedback").select("id", { count: "exact", head: true })
         .eq("user_id", identity.user.id).eq("kind", kind).gte("created_at", dayAgo);
+      if (kind === "note") query = isReport ? query.like("message", "✅%") : query.not("message", "like", "✅%");
+      const recent = await query;
       if (recent.error) return reply({ error: "feedback_not_saved" }, 500, origin);
-      if ((recent.count ?? 0) >= 5) return reply({ error: "daily_limit" }, 429, origin);
+      if ((recent.count ?? 0) >= (isReport ? 20 : 5)) return reply({ error: "daily_limit" }, 429, origin);
       const { error } = await db.from("app_feedback").insert({
         user_id: identity.user.id, email: identity.user.email || "", kind, rating,
         message: kind === "note" ? message : "", platform, version,
       });
       if (error) return reply({ error: "feedback_not_saved" }, 500, origin);
+      return reply({ ok: true }, 200, origin);
+    }
+
+    // المستخدم بيحذف حسابه هو (الهوية من التوكن بس، ما منقبل أي معرّف من الطلب)
+    if (scope === "account_delete") {
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
+      const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
+      if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
+      if ((identity.user.email || "").toLowerCase() === "shrktalagha1@gmail.com") return reply({ error: "admin_account_protected" }, 403, origin);
+      const uid = identity.user.id;
+      // رسائله وملاحظاته فيها بريده، فبتنمحى معه (support_messages بتنمحى لحالها)
+      const cleared = await db.from("app_feedback").delete().eq("user_id", uid);
+      if (cleared.error && cleared.error.code !== "42P01" && cleared.error.code !== "PGRST205") return reply({ error: "not_deleted" }, 500, origin);
+      const { error } = await db.auth.admin.deleteUser(uid);
+      if (error) return reply({ error: "not_deleted" }, 500, origin);
+      const row = await db.from("app_config").select("value").eq("key", "deleted_accounts").maybeSingle();
+      if (!row.error) await db.from("app_config").upsert({ key: "deleted_accounts", value: Number(row.data?.value ?? 0) + 1 });
       return reply({ ok: true }, 200, origin);
     }
 
@@ -86,7 +109,8 @@ Deno.serve(async (req) => {
       }
       const unread = await db.from("support_messages").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("from_admin", true).eq("read", false);
       const round = await db.from("app_config").select("value").eq("key", "rating_round").maybeSingle();
-      return reply({ ok: true, messages, unread: unread.count ?? 0, rating_round: Number(round.data?.value ?? 0) }, 200, origin);
+      const off = await db.from("app_config").select("value").eq("key", "off_mask").maybeSingle();
+      return reply({ ok: true, off_mask: off.error ? null : Number(off.data?.value ?? 0), messages, unread: unread.count ?? 0, rating_round: Number(round.data?.value ?? 0) }, 200, origin);
     }
 
     if (scope === "app") {
@@ -121,6 +145,10 @@ Deno.serve(async (req) => {
     const minuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
     const burst = await db.from("site_events").select("id", { count: "exact", head: true }).gte("created_at", minuteAgo);
     if (!burst.error && (burst.count ?? 0) >= 120) return reply({ ok: true }, 200, origin);
+    // وسقف يومي، مشان ما حدا يعبّي قاعدة البيانات
+    const today = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const daily = await db.from("site_events").select("id", { count: "exact", head: true }).gte("created_at", today);
+    if (!daily.error && (daily.count ?? 0) >= 3000) return reply({ ok: true }, 200, origin);
     const { error } = await db.from("site_events").insert({ event_type, platform, version, visitor_key });
     if (error && error.code !== "23505") return reply({ error: "event_not_saved" }, 500, origin);
     return reply({ ok: true }, 200, origin);

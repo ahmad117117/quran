@@ -124,13 +124,28 @@ export async function signOut() {
 }
 
 /* ---------- جوجل ---------- */
-const googleUrl = (redirect) =>
-  `${BASE}/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
+// PKCE: اللي بيرجع بالرابط "code" ما بيفيد حدا بدون المفتاح السري المحفوظ على هالجهاز
+const VERIFIER = "pkce_verifier";
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function googleUrl(redirect) {
+  const url = `${BASE}/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
+  if (!isNative && !isElectron) return url;
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  localStorage.setItem(VERIFIER, verifier);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return `${url}&code_challenge=${b64url(new Uint8Array(hash))}&code_challenge_method=s256`;
+}
 
 async function fromFragment(frag) {
-  const p = new URLSearchParams(String(frag).replace(/^[^#]*#/, "").replace(/^#/, ""));
+  let p = new URLSearchParams(String(frag).replace(/^[^?#]*[?#]/, "").replace(/#/g, "&"));
   const err = p.get("error_description") || p.get("error");
   if (err) throw new Error(err.replace(/\+/g, " "));
+  if (isNative || isElectron) {
+    const auth_code = p.get("code"), code_verifier = localStorage.getItem(VERIFIER);
+    if (!auth_code || !code_verifier) throw new Error("no code");
+    p = new Map(Object.entries(await call("/token?grant_type=pkce", { body: { auth_code, code_verifier } })));
+    localStorage.removeItem(VERIFIER);
+  }
   const access_token = p.get("access_token");
   if (!access_token) throw new Error("no token");
   const u = await call("/user", { method: "GET", token: access_token });
@@ -201,7 +216,7 @@ async function googleNative() {
   });
   const timer = setTimeout(() => fail("timeout"), 3 * 60 * 1000);
   try {
-    await openSystemBrowser(googleUrl(NATIVE_REDIRECT));
+    await openSystemBrowser(await googleUrl(NATIVE_REDIRECT));
     return await done;
   } finally { clearTimeout(timer); clearTimeout(grace); sh.remove(); }
 }
@@ -211,7 +226,7 @@ async function googleNative() {
 // والرد من جوجل بيرجع لسيرفر محلي صغير على 127.0.0.1 — بدون أي fetch من الواجهة للسيرفر.
 async function googleDesktop() {
   if (!window.desktop?.googleLogin) throw Object.assign(new Error("desktop-old"), { code: "desktop_old" });
-  const txt = await window.desktop.googleLogin(googleUrl(DESKTOP + "/cb"));
+  const txt = await window.desktop.googleLogin(await googleUrl(DESKTOP + "/cb"));
   if (!txt) throw Object.assign(new Error("timeout"), { code: "timeout" });
   return fromFragment("#" + txt);
 }
@@ -219,6 +234,6 @@ async function googleDesktop() {
 export async function google() {
   if (isNative) return googleNative();
   if (isElectron) return googleDesktop();
-  location.href = googleUrl(location.origin + location.pathname);   // ويب عادي
+  location.href = await googleUrl(location.origin + location.pathname);   // ويب عادي
   return new Promise(() => {});
 }

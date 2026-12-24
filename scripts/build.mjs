@@ -1,3 +1,5 @@
+import { createHash as sha } from "node:crypto";
+import { readFile as readText } from "node:fs/promises";
 // يجهّز مجلد www: النص + الخط + محرك التسميع + النموذج (ينزل مرة واحدة وقت البناء)
 import { mkdir, readFile, writeFile, copyFile, rm, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -32,7 +34,14 @@ for (const f of await readdir(ortDir))
   if (/^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/.test(f)) await copyFile(`${ortDir}/${f}`, `www/v3/runtime/ort/${f}`);
 await copyFile(`${ortDir}/ort.all.bundle.min.mjs`, "www/v3/runtime/ort/ort.all.bundle.min.mjs");
 await copyFile("node_modules/@fontsource/amiri-quran/files/amiri-quran-arabic-400-normal.woff2", "www/quran.woff2");
-await copyFile("src/index.html", "www/index.html");
+// CSP: السكربتات المضمّنة مسموحة بالـ hash تبعها بس
+const html = await readText("src/index.html", "utf8");
+const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${sha("sha256").update(m[1]).digest("base64")}'`);
+const csp = ["default-src 'self'", `script-src 'self' blob: 'wasm-unsafe-eval' ${inline.join(" ")}`, "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:", "font-src 'self' data:", "media-src 'self' data: blob: https:", "connect-src 'self' data: blob: https:", "object-src 'none'", "base-uri 'self'"].join("; ");
+const withCsp = html.replace(/<meta charset=[^>]*>/i, (m) => `${m}\n<meta http-equiv="Content-Security-Policy" content="${csp}">`);
+if (withCsp === html) throw new Error("ما انضافت CSP: ما لقيت meta charset");
+await writeFile("www/index.html", withCsp);
 await copyFile("src/style.css", "www/style.css");
 await copyFile("src/logo.png", "www/logo.png");
 

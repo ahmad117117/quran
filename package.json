@@ -9,9 +9,12 @@
   "scripts": {
     "web": "node scripts/build.mjs",
     "win": "electron-builder --win nsis --publish never",
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test tests/recite.test.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
   "devDependencies": {
     "@capacitor/android": "7.6.11",
     "@capacitor/app": "^7.1.0",
@@ -21,6 +24,7 @@
     "@capacitor/core": "7.6.11",
     "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/share": "^7.0.0",
+    "@capawesome/capacitor-live-update": "^7.5.2",
     "@fontsource/amiri-quran": "^5.3.1",
     "@tilawa/core": "2.5.1",
     "electron": "^45.7.0",
@@ -43,6 +47,12 @@
     },
     "nsis": {
       "shortcutName": "رتل مع الاغا"
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://app.rattil-alagha.workers.dev/"
+      }
+    ]
   }
 }

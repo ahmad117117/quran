@@ -21,7 +21,7 @@ export function createSupport({ call, box, button, onRound, busy }) {
       if (!r) return;
       if (open) paint(list, r.messages, false);
       badge(open ? 0 : r.unread);
-      onRound(r.rating_round);
+      onRound(r.rating_round, r.off_mask);
     } catch { if (open) msg.textContent = "تعذر الاتصال، جرّب بعد شوي."; }
   }
   function open() {

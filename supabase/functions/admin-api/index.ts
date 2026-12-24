@@ -129,7 +129,9 @@ Deno.serve(async (req) => {
       const fb = await db.from("app_feedback").select("id,email,kind,rating,message,platform,version,created_at")
         .order("created_at", { ascending: false }).limit(100);
       const feedback = fb.error ? null : fb.data;
-      return reply({ feedback, q, visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
+      const off = await db.from("app_config").select("value").eq("key", "off_mask").maybeSingle();
+      const gone = await db.from("app_config").select("value").eq("key", "deleted_accounts").maybeSingle();
+      return reply({ deleted_accounts: gone.error ? null : Number(gone.data?.value ?? 0), off_mask: off.error ? null : Number(off.data?.value ?? 0), feedback, q, visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
     }
 
     const body = await req.json();
@@ -147,6 +149,11 @@ Deno.serve(async (req) => {
       const message = String(body.message || "").trim().slice(0, 1000);
       if (!message) return reply({ error: "invalid_request" }, 400, origin);
       const { error } = await db.from("support_messages").insert({ user_id: body.user_id, from_admin: true, body: message });
+      return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action === "set_off" && Number.isInteger(body.mask) && body.mask >= 0 && body.mask < 16) {
+      const { error } = await db.from("app_config").upsert({ key: "off_mask", value: body.mask });
       return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
     }
 

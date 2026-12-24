@@ -488,3 +488,11 @@ body:has(#tasmeeResult) #text { padding-bottom:180px; }
 .thread small { display:block; color:var(--muted); }
 #support { position:relative; }
 #support:not([data-n=""])[data-n]::after { content:attr(data-n); position:absolute; top:-6px; inset-inline-end:-4px; min-width:18px; padding:0 4px; border-radius:9px; background:#d33; color:#fff; font-size:11px; line-height:18px; }
+.rv-said div { display:flex; gap:8px; align-items:center; justify-content:space-between; margin:4px 0; }
+.rv-said button { white-space:nowrap; font-size:13px; }
+#hmap { position:fixed; inset:0; z-index:99; display:grid; place-items:center; padding:16px; background:#0008; }
+#hmap .card { width:min(100%,520px); max-height:85vh; margin:0; display:flex; flex-direction:column; gap:8px; }
+.hm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(80px,1fr)); gap:4px; overflow-y:auto; min-height:0; }
+.hm-grid button { font-size:13px; padding:6px 2px; }
+#hmap .ok { background:#2e7d4f; color:#fff; } #hmap .rev { background:#b3541e; color:#fff; } #hmap .part { background:#b59a3c; color:#fff; }
+#hmap i { display:inline-block; width:10px; height:10px; border:1px solid var(--line); border-radius:3px; }

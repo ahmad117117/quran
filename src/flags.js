@@ -1,10 +1,16 @@
 // إيقاف ميزة مؤقتاً (docs/flags.json) + تقارير الأعطال. ما بيلمسوا مسار التسميع ولا بينتظرهم شي.
+// ترتيب المفاتيح = ترتيب البتات بـ off_mask على السيرفر: لا تغيّره، ضيف بالآخر بس
+export const FEATURES = [["sabr", "السبر"], ["tashkeel", "كشف التشكيل"], ["surahWatch", "تنبيه السورة التانية"], ["voiceSearch", "البحث بالصوت"]];
+
 export function createFlags({ store, base, build }) {
   const read = () => { try { return JSON.parse(store.get("flags")) || {}; } catch { return {}; } };
   let f = read();
+  let mask = Number(store.get("offMask")) || 0;
   return {
+    // من لوحة الإدارة
+    setMask(m) { if (Number.isInteger(m)) { mask = m; store.set("offMask", String(m)); } },
     // maxBuild > 0: الإيقاف بس للإصدارات لحد هالرقم (الإصدار المصلّح بترجع الميزة فيه لحالها)
-    off: (name) => Array.isArray(f.off) && f.off.includes(name) && !(f.maxBuild > 0 && Number(build) > f.maxBuild),
+    off: (name) => !!(mask & (1 << FEATURES.findIndex(([k]) => k === name))) || (Array.isArray(f.off) && f.off.includes(name) && !(f.maxBuild > 0 && Number(build) > f.maxBuild)),
     async refresh() {
       if (!base) return;
       try {

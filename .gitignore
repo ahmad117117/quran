@@ -1,0 +1,6 @@
+
+# مفاتيح سرية: ممنوع تنرفع
+capgo_key_v2
+.capgo_key_v2
+*.pem
+*.keystore

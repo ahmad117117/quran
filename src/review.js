@@ -10,7 +10,7 @@ export function wordUrl(s, a, w) {
   return `${WBW}/${p3(s)}_${p3(a)}_${p3(m && w > m ? w - 1 : w)}.mp3`;
 }
 
-export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen }) {
+export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen, onReport }) {
   const au = new Audio();
   let token = 0;      // أي تشغيل جديد أو إيقاف بيلغي اللي قبله
   let abort = null;
@@ -101,6 +101,22 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
     text.querySelector("span[class]:not([class=''])")?.scrollIntoView({ block: "nearest" });
     box.querySelector(".rv-note").textContent = it.note || "";
     box.querySelector(".rv-word").hidden = !it.words.length;
+    box.querySelector(".rv-said").replaceChildren(...it.words.filter((w) => w.kind !== "stop").map((w) => {
+      const row = document.createElement("div"), t = document.createElement("span"), b = document.createElement("button");
+      t.textContent = `الصح: ${v.words[w.w - 1]}${w.heard ? ` — التطبيق سمع: ${w.heard}` : ""}`;
+      b.type = "button";
+      b.textContent = w.reported ? "تم" : "قلتها صح";
+      b.disabled = !!w.reported;
+      b.onclick = async () => {
+        b.disabled = true;
+        const res = await onReport(it.i, w);
+        w.reported = res !== null;   // false = محفوظ بالطابور وبينبعت لما يرجع النت
+        b.disabled = w.reported;
+        b.textContent = res === true ? "وصلنا، شكراً" : res === false ? "محفوظ وبينبعت بعدين" : "سجّل الدخول لترسل";
+      };
+      row.append(t, b);
+      return row;
+    }));
     box.querySelector(".rv-prev").disabled = at === 0;
     box.querySelector(".rv-next").disabled = at === items.length - 1;
   }
@@ -124,6 +140,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
       <div class="rv-ref"></div>
       <div class="rv-text" dir="rtl"></div>
       <small class="rv-note"></small>
+      <div class="rv-said"></div>
       <small class="rv-hint">اضغط على أي كلمة لتسمعها وحدها</small>
       <div class="rv-msg" role="status"></div>
       <div class="rv-row">

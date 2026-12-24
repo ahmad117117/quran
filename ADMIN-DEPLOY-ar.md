@@ -7,7 +7,7 @@
 5. انشر الوظيفتين بالأوامر:
    - `supabase functions deploy admin-api`
    - `supabase functions deploy track-event --no-verify-jwt`
-6. ارفع الملفات إلى GitHub، وانتظر نجاح GitHub Actions ثم Render deploy. نزّل EXE/APK الجديد وسجّل الدخول بالحساب الإداري.
+6. ارفع الملفات إلى GitHub، وانتظر نجاح GitHub Actions . نزّل EXE/APK الجديد وسجّل الدخول بالحساب الإداري.
 7. افتح القائمة داخل التطبيق: يجب أن يظهر «لوحة الإدارة». إذا ظهر خطأ Origin، تأكد أن التطبيق يستخدم origin `app://quran` على Windows و`https://localhost` على Android، وأن النسخة المنشورة من الدوال هي الجديدة.
 
 ## ما تعنيه الأرقام

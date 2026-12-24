@@ -16,7 +16,7 @@ const PAGE = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><me
 <body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;background:#f5f2e8;color:#1b1a16">
 <h2 id="m">...</h2><p id="s" style="color:#6f6b5e"></p>
 <script>
-fetch("/done", { method: "POST", body: location.hash.slice(1) })
+fetch("/done", { method: "POST", body: location.search.slice(1) + "&" + location.hash.slice(1) })
   .then((r) => { if (!r.ok) throw 0; m.textContent = "تم تسجيل الدخول ✓"; s.textContent = "فيك تسكّر هالصفحة وترجع للتطبيق."; })
   .catch(() => { m.textContent = "صار خطأ"; s.textContent = "ارجع للتطبيق وجرّب مرة ثانية."; });
 </script></body></html>`;

@@ -1,5 +1,13 @@
 {
   "appId": "com.tasmee.quran",
   "appName": "رتل مع الاغا",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "LiveUpdate": {
+      "publicKey": "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1Pg+k+LY7rdvqyQuvAP8ru2gQzXsJ9uaGSdhnMKf9/5u1HDF69fkjRtDOvFqlc8FGrMOo6uWyYjnz0nodQEEQu0ZIvOLlmDSyaWnrqVHmlMzeqoDl0LFfI9LmKlR/h2wqYrAGohnknXgCPtnaTBTPxP6b1uU2kuYxN18s3iJ8eX+AzDfGZAKJ4w2yNKuV4aTqxVYU5JbWPge/OTZTBlC8KEDpw7DT1eZ/PkL0vvH7Fw0mc3ISYeMUJVb6jxxRL0dTZsFr472SPszBZUYUwyW3dwBKf4FTOThF97u9jbIqoewctaQyWZ3QVLtVziUTXM0rnycv4GX7qwBh67GEnLmmwIDAQAB-----END PUBLIC KEY-----",
+      "readyTimeout": 15000,
+      "autoBlockRolledBackBundles": true,
+      "autoDeleteBundles": true
+    }
+  }
 }
