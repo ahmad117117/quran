@@ -37,11 +37,12 @@ for (const [platform, re] of [["android", /\.apk$/i], ["windows", /\.exe$/i]]) {
 
 const page = (await readFile("docs/index.html", "utf8")).replaceAll("__DL_BASE__", SITE).replaceAll("__SITE_URL__", SITE + "/");
 await writeFile("public/index.html", page);
-for (const file of ["tasmee-quran.html", "tasheeh-tilawa.html", "hifz-quran.html"]) {
+for (const file of ["tasmee-quran.html", "tasheeh-tilawa.html", "hifz-quran.html", "quran-bidoun-net.html"]) {
   const content = (await readFile(`docs/${file}`, "utf8")).replaceAll("__SITE_URL__", SITE + "/");
   await writeFile(`public/${file}`, content);
 }
+for (const file of ["favicon.ico", "icon-192.png", "icon-512.png"]) await copyFile(`docs/${file}`, `public/${file}`);
 await copyFile("docs/google3755f8517da00a39.html", "public/google3755f8517da00a39.html");
 await writeFile("public/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-await writeFile("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/tasmee-quran.html</loc></url>\n  <url><loc>${SITE}/tasheeh-tilawa.html</loc></url>\n  <url><loc>${SITE}/hifz-quran.html</loc></url>\n</urlset>\n`);
+await writeFile("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/tasmee-quran.html</loc></url>\n  <url><loc>${SITE}/tasheeh-tilawa.html</loc></url>\n  <url><loc>${SITE}/hifz-quran.html</loc></url>\n  <url><loc>${SITE}/quran-bidoun-net.html</loc></url>\n</urlset>\n`);
 console.log("public جاهز ✔ (إصدار", build + ")");
