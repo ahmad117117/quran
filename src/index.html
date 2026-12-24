@@ -46,6 +46,7 @@
   <button id="back" class="icon" hidden aria-label="back"><svg><use href="#i-back"/></svg></button>
   <img id="hlogo" src="logo.png" alt="">
   <h1 id="title"></h1>
+  <button id="support" type="button">الدعم الفني</button>
   <button id="hide" class="icon" hidden aria-label="hide"><svg><use href="#i-eye"/></svg></button>
 </header>
 
@@ -314,8 +315,13 @@
     <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
   </section>
   <section class="card">
-    <h3>الملاحظات والتقييمات</h3>
-    <p class="hint">آخر 100 رسالة من المستخدمين.</p>
+    <h3>السائل</h3>
+    <div id="adminInbox"></div>
+    <button id="adminAskRate" type="button">تقييم التطبيق (اطلبه من كل المستخدمين)</button>
+  </section>
+  <section class="card">
+    <h3>التقييمات وتقارير الأعطال</h3>
+    <p class="hint">آخر 100.</p>
     <div id="adminFeedback"></div>
   </section>
   <details class="card admin-more"><summary>تفاصيل استخدام التطبيق</summary>
@@ -347,8 +353,9 @@
 
 <div id="noteBox" role="dialog" aria-modal="true" aria-labelledby="noteTitle" hidden>
   <form class="card">
-    <b id="noteTitle">إرسال ملاحظة</b>
-    <textarea id="noteText" class="field" rows="5" maxlength="1000" placeholder="اكتب ملاحظتك أو المشكلة اللي واجهتك"></textarea>
+    <b id="noteTitle">الدعم الفني والملاحظات</b>
+    <div id="chatList" class="chat-list"></div>
+    <textarea id="noteText" class="field" rows="3" maxlength="1000" placeholder="اكتب ملاحظتك أو المشكلة اللي واجهتك"></textarea>
     <div id="noteMsg" class="msg" role="status"></div>
     <div class="row-btns"><button class="primary" type="submit">إرسال</button><button id="noteClose" type="button">إغلاق</button></div>
   </form>

@@ -1,5 +1,6 @@
 import { isBehind, isCoherent, gate } from "./follow.js";
 import { createFlags, createReporter } from "./flags.js";
+import { createSupport, createInbox } from "./support.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
@@ -425,6 +426,7 @@ async function loadAdminData() {
     const data = await adminRequest(`?page=${adminPage}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
     if (seq !== adminRequestSeq || screen !== "admin") return;
 
+    void inbox.load();
     const account = data.account_stats || {};
     const accountBox = $("adminStats");
     accountBox.replaceChildren();
@@ -548,6 +550,11 @@ function renderFeedback(list) {
     box.append(item);
   }
 }
+const inbox = createInbox({ request: adminRequest, root: $("adminInbox") });
+$("adminAskRate").addEventListener("click", async () => {
+  if (!confirm("رح تطلع رسالة التقييم لكل المستخدمين مرة وحدة. متأكد؟")) return;
+  try { await inbox.askRating(); adminMsg("انطلب التقييم من المستخدمين."); } catch (e) { adminMsg(e.message); }
+});
 $("adminRefresh").addEventListener("click", () => { void loadAdminData(); });
 $("adminReset").addEventListener("click", async () => {
   if (!confirm("رح تنحذف كل إحصائيات التطبيق والموقع المسجلة (فتح التطبيق، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من الصفر.\nالحسابات نفسها ما بتتأثر.\nما في رجعة. كمّل؟")) return;
@@ -3008,25 +3015,26 @@ addEventListener("online", () => void feedback.flush());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void feedback.flush(); });
 setTimeout(() => void feedback.flush(), 3000);
 const sentText = (sent, ok) => (sent ? ok : sent === null ? "سجّل الدخول أولاً لترسل." : "انحفظت على جهازك، وبتنبعت تلقائياً بعدين.");
-function openNote() {
-  $("noteMsg").textContent = "";
-  $("noteBox").hidden = false;
-  $("noteText").focus();
-}
+const support = createSupport({
+  box: $("noteBox"), button: $("support"), busy: () => !!run,
+  onRound: (n) => { ratingRound = n; maybeAskRating(); },
+  call: async (body) => {
+    const token = await A.token();
+    if (!token) return null;
+    const r = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "support", ...body }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) throw new Error("support");
+    return r.json();
+  },
+});
+const openNote = () => support.open();
+let ratingRound = 0, maybeAskRating = () => {};
 $("noteClose").addEventListener("click", () => { $("noteBox").hidden = true; });
 addEventListener("hashchange", () => { $("noteBox").hidden = true; });
-$("noteBox").querySelector("form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const message = $("noteText").value.trim();
-  if (!message) return void ($("noteMsg").textContent = "اكتب الملاحظة أولاً.");
-  const btn = e.submitter;
-  btn.disabled = true;
-  $("noteMsg").textContent = "عم ترسل…";
-  const sent = await feedback.submit({ kind: "note", message });
-  if (sent !== null) $("noteText").value = "";
-  $("noteMsg").textContent = sentText(sent, "وصلتنا ملاحظتك، جزاك الله خيراً.");
-  btn.disabled = false;
-});
 
 /* نسخة تجريبية + مشاركة وتقييم وملاحظات + الحقوق */
 (() => {
@@ -3043,44 +3051,50 @@ $("noteBox").querySelector("form").addEventListener("submit", async (e) => {
   const box = document.createElement("section");
   box.className = "card app-info";
   box.innerHTML = `<b>نسخة تجريبية</b><p>قد تظهر بعض الأخطاء، وملاحظاتكم تساعدنا على تحسين التطبيق.</p>
-    <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="rate">تقييم التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
-    <div class="row-btns" id="stars" hidden>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">${n} ★</button>`).join("")}</div>
+    <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
     <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small>`;
   box.onclick = (e) => {
     const { a, s } = e.target.dataset || {};
     if (a === "share") share(pitch, e.target);
     if (a === "note") openNote();
-    if (a === "rate") box.querySelector("#stars").hidden = false;
-    if (s) void feedback.submit({ kind: "rating", rating: +s }).then((sent) => { box.querySelector("small").textContent = sentText(sent, "وصلنا تقييمك، شكراً 🤍"); });
   };
   $("settings").append(box);
+})();
 
-  // التقييم ظاهر بالرئيسية
-  const rate = document.createElement("section");
-  rate.className = "card home-rate";
-  rate.innerHTML = `<b>قيّم التطبيق</b>
-    <div class="hr-stars" dir="ltr">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">★</button>`).join("")}</div>
-    <small></small>
-    <button type="button" data-a="note">إرسال ملاحظة</button>`;
-  const stars = [...rate.querySelectorAll("[data-s]")], note = rate.querySelector("small");
-  const paintStars = (n) => stars.forEach((x) => x.classList.toggle("on", +x.dataset.s <= n));
-  paintStars(+store.get("myrate") || 0);
-  note.textContent = "اضغط على النجوم";
-  rate.onclick = async (e) => {
-    if (e.target.dataset?.a === "note") return openNote();
-    const n = +e.target.dataset?.s;
-    if (!n) return;
-    store.set("myrate", String(n));
-    paintStars(n);
-    note.textContent = "عم ترسل…";
-    note.textContent = sentText(await feedback.submit({ kind: "rating", rating: n }), "وصلنا تقييمك، شكراً 🤍");
+$("support").addEventListener("click", () => { if (!run) openNote(); });   // مو أثناء التسميع
+
+/* رسالة "قيّمنا" بعد أسبوع من أول استعمال: بالرئيسية بس، وبعد "لاحقاً" بترجع بعد أسبوع (أقصاها 3 مرات) */
+(() => {
+  const WEEK = 7 * 864e5;
+  if (!store.get("askAt")) store.set("askAt", String(Date.now() + WEEK));
+  const box = document.createElement("div");
+  box.id = "rateBox";
+  box.hidden = true;
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.innerHTML = `<div class="card"><b>كيف لقيت التطبيق؟ قيّمنا 🤍</b>
+    <div class="row-btns" dir="ltr">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="${n} من 5">${n} ★</button>`).join("")}</div>
+    <div class="row-btns"><button type="button" data-a="note">إرسال ملاحظة</button><button type="button" data-a="later">لاحقاً</button></div></div>`;
+  document.body.append(box);
+  const maybe = () => {
+    const home = !location.hash || location.hash === "#/";
+    if (!home || run || !box.hidden || !(A.user()?.id || A.user()?.email) || !$("noteBox").hidden) return;
+    let seen = store.get("rateSeen");
+    if (!seen && (store.get("rated") || store.get("myrate"))) seen = "0";   // قيّم من قبل
+    const first = !seen && Date.now() >= Number(store.get("askAt"));
+    const asked = !!seen && ratingRound > Number(seen);
+    if (!first && !asked) return;
+    box.hidden = false;
+    store.set("rateSeen", String(ratingRound));
   };
-  $("tabs").before(rate);
-
-  // مشاركة نتيجة السبر
-  const res = document.createElement("button");
-  res.type = "button";
-  res.textContent = "شارك نتيجتي";
-  res.onclick = () => share(`نتيجتي بسبر الحفظ: ${$("sabrPct").textContent} من 100. جرّب حفظك:`, res);
-  $("sabrAgain").parentElement.append(res);
+  maybeAskRating = maybe;
+  box.addEventListener("click", (e) => {
+    const { a, s } = e.target.dataset || {};
+    if (!a && !s) return;
+    box.hidden = true;
+    if (a === "note") openNote();
+    if (s) { store.set("rated", "1"); void feedback.submit({ kind: "rating", rating: +s }); }
+  });
+  addEventListener("hashchange", () => { box.hidden = true; maybe(); });
+  setTimeout(() => { void support.sync().then(maybe); }, 4000);
 })();

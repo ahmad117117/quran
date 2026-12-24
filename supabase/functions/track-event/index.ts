@@ -60,6 +60,35 @@ Deno.serve(async (req) => {
       return reply({ ok: true }, 200, origin);
     }
 
+    // محادثة الدعم الفني + رقم جولة طلب التقييم
+    if (scope === "support") {
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const authClient = createClient(SB_URL, SB_ANON, { auth: { persistSession: false } });
+      const { data: identity, error: identityError } = await authClient.auth.getUser(jwt);
+      if (identityError || !identity.user?.id) return reply({ error: "unauthorized" }, 401, origin);
+      const uid = identity.user.id;
+      if (body.action === "send") {
+        const message = String(body.message || "").trim().slice(0, 1000);
+        if (!message) return reply({ error: "empty" }, 400, origin);
+        const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const recent = await db.from("support_messages").select("id", { count: "exact", head: true })
+          .eq("user_id", uid).eq("from_admin", false).gte("created_at", dayAgo);
+        if ((recent.count ?? 0) >= 30) return reply({ error: "daily_limit" }, 429, origin);
+        const { error } = await db.from("support_messages").insert({ user_id: uid, email: identity.user.email || "", body: message });
+        return error ? reply({ error: "not_saved" }, 500, origin) : reply({ ok: true }, 200, origin);
+      }
+      let messages: unknown[] = [];
+      if (body.open) {
+        const r = await db.from("support_messages").select("from_admin,body,created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(100);
+        if (r.error) return reply({ error: "not_ready" }, 500, origin);
+        messages = (r.data || []).reverse();
+        await db.from("support_messages").update({ read: true }).eq("user_id", uid).eq("from_admin", true).eq("read", false);
+      }
+      const unread = await db.from("support_messages").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("from_admin", true).eq("read", false);
+      const round = await db.from("app_config").select("value").eq("key", "rating_round").maybeSingle();
+      return reply({ ok: true, messages, unread: unread.count ?? 0, rating_round: Number(round.data?.value ?? 0) }, 200, origin);
+    }
+
     if (scope === "app") {
       const allowedEvents = ["app_open", "login_success", "logout", "app_exit", "app_background"];
       if (!allowedEvents.includes(event_type) || !["android", "windows", "other"].includes(platform)) {

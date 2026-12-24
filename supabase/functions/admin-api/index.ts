@@ -78,6 +78,25 @@ Deno.serve(async (req) => {
     const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
     if (req.method === "GET") {
       const url = new URL(req.url);
+      const threadId = url.searchParams.get("thread");
+      if (threadId) {
+        const r = await db.from("support_messages").select("from_admin,body,created_at").eq("user_id", threadId).order("created_at", { ascending: false }).limit(100);
+        if (r.error) return reply({ error: "support_unavailable" }, 500, origin);
+        await db.from("support_messages").update({ read: true }).eq("user_id", threadId).eq("from_admin", false).eq("read", false);
+        return reply({ messages: (r.data || []).reverse() }, 200, origin);
+      }
+      if (url.searchParams.get("support") === "threads") {
+        const r = await db.from("support_messages").select("user_id,email,from_admin,body,read,created_at").order("created_at", { ascending: false }).limit(1000);
+        if (r.error) return reply({ error: "support_unavailable" }, 500, origin);
+        // deno-lint-ignore no-explicit-any
+        const threads = new Map<string, any>();
+        for (const m of r.data || []) {
+          const t = threads.get(m.user_id) || { user_id: m.user_id, email: "", last: m.body.slice(0, 80), created_at: m.created_at, unread: 0 };
+          if (!m.from_admin) { t.email ||= m.email; if (!m.read) t.unread++; }
+          threads.set(m.user_id, t);
+        }
+        return reply({ threads: [...threads.values()] }, 200, origin);
+      }
       const page = Math.max(1, Math.min(1000, Number(url.searchParams.get("page") || 1)));
       const perPage = 100;
       const q = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80);
@@ -122,6 +141,19 @@ Deno.serve(async (req) => {
       });
       if (error) return reply({ error: "password_reset_failed" }, 500, origin);
       return reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action === "reply" && typeof body.user_id === "string") {
+      const message = String(body.message || "").trim().slice(0, 1000);
+      if (!message) return reply({ error: "invalid_request" }, 400, origin);
+      const { error } = await db.from("support_messages").insert({ user_id: body.user_id, from_admin: true, body: message });
+      return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action === "ask_rating") {
+      // رقم الجولة = الوقت، فكل كبسة بتطلع رقم أكبر
+      const { error } = await db.from("app_config").upsert({ key: "rating_round", value: Date.now() });
+      return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
     }
 
     if (body?.action === "reset_stats") {
