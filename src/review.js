@@ -10,7 +10,7 @@ export function wordUrl(s, a, w) {
   return `${WBW}/${p3(s)}_${p3(a)}_${p3(m && w > m ? w - 1 : w)}.mp3`;
 }
 
-export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen, onReport }) {
+export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen, onReport, prefetch, applySpeed }) {
   const au = new Audio();
   let token = 0;      // أي تشغيل جديد أو إيقاف بيلغي اللي قبله
   let abort = null;
@@ -41,6 +41,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
         au.onended = () => end(true);
         au.onerror = () => { if (k === id + 1) next(); };
         au.src = sources[k++];
+        applySpeed(au);
         au.play()?.catch?.(() => { if (k === id + 1) next(); });
       };
       abort = cancel;
@@ -66,6 +67,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
   }
   // كلمة ثم آيتها
   async function playItem(it, my) {
+    prefetch(it.i);   // الآية بتتحمّل والكلمة عم تنسمع
     for (const w of it.words.slice(0, 5)) { await playWord(it.i, w.w, my); if (my !== token) return; }
     await playAyah(it.i, my);
   }
@@ -174,6 +176,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
   async function hear(i, w) {
     stop();
     const my = token;
+    prefetch(i);
     await playWord(i, w, my);
     if (my === token) await playAyah(i, my);
   }

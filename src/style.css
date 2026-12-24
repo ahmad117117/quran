@@ -496,3 +496,7 @@ body:has(#tasmeeResult) #text { padding-bottom:180px; }
 .hm-grid button { font-size:13px; padding:6px 2px; }
 #hmap .ok { background:#2e7d4f; color:#fff; } #hmap .rev { background:#b3541e; color:#fff; } #hmap .part { background:#b59a3c; color:#fff; }
 #hmap i { display:inline-block; width:10px; height:10px; border:1px solid var(--line); border-radius:3px; }
+/* سرعة التلاوة */
+select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--bg); direction:ltr; }
+.card select.speed { width:100%; padding:11px; }
+.bar-top select.speed { flex:none; }
