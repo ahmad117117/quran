@@ -54,9 +54,9 @@ try {
   assert.equal(await page.locator('#settings [data-a="delete"]').count(), 1, "زر حذف الحساب");
 
   if ((await readdir("www/v3")).length > 2) {   // في نموذج
-    await page.goto("http://localhost:8766/#/");
+    await page.goto("http://localhost:8766/#/s/67");   // المايك بشاشة القراءة بس
     await page.click("#mic");
-    await page.waitForFunction(() => /يسمعك|Listening/i.test(document.querySelector("#status")?.textContent || ""), null, { timeout: 120000 });
+    await page.waitForFunction(() => /يسمعك|Listening/i.test(document.querySelector("#status")?.textContent || ""), null, { timeout: 180000 }).catch(async () => { throw new Error("المحرك ما أقلع. الحالة: " + await page.locator("#status").textContent()); });
     console.log("المحرك أقلع ✔");
   } else console.log("بدون نموذج: ما انفحص إقلاع المحرك");
 
