@@ -28,6 +28,9 @@ const sf = `${res}/values/strings.xml`;
 let s = await readFile(sf, "utf8");
 s = s.replace(/(<string name="(?:app_name|title_activity_main)">)[^<]*(<\/string>)/g, `$1${name}$2`);
 await writeFile(sf, s);
+// الجلسة ما لازم تدخل بالنسخ الاحتياطي
+const mf = "android/app/src/main/AndroidManifest.xml";
+await writeFile(mf, (await readFile(mf, "utf8")).replace('android:allowBackup="true"', 'android:allowBackup="false"'));
 console.log("الأذونات والأيقونة والاسم ✔");
 
 // رقم الإصدار: لازم يكبر مع كل بناء حتى يقبل الأندرويد التحديث فوق القديم

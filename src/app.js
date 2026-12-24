@@ -1,3 +1,5 @@
+import { isBehind, isCoherent, gate } from "./follow.js";
+import { createFlags, createReporter } from "./flags.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
@@ -903,6 +905,10 @@ function loadEngine() {
     throw firstError;
   });
   engine = attempt;
+  // إذا التطبيق تسكّر بنص التحميل (ذاكرة قليلة) العلامة بتضل، ومنبلّغ عنها المرة الجاية
+  store.set("engineLoading", "1");
+  addEventListener("pagehide", () => store.set("engineLoading", ""), { once: true });
+  attempt.then(() => store.set("engineLoading", ""), (e) => { store.set("engineLoading", ""); if (!controller.signal.aborted || timedOut) report("engine", e); });
   attempt.finally(() => {
     clearTimeout(timeout);
     if (engineController === controller) engineController = null;
@@ -963,6 +969,7 @@ function followsForFind(previous, next) {
   return false;
 }
 async function startFind() {
+  if (flags.off("voiceSearch")) { const out = $("findMsg"); out.hidden = false; out.textContent = "البحث بالصوت متوقف مؤقتاً للصيانة"; return; }
   if (finder) {
     await stopFind();
     const out = $("findMsg");
@@ -1089,8 +1096,13 @@ async function start() {
 }
 
 // سرعة التأكيد: كم نستنى قبل ما نحكم إنه غلط (بدل الانتظار للكلمة التالية)
-const SENS = { fast: { ms: 100, c: 0.55 }, mid: { ms: 180, c: 0.65 }, slow: { ms: 700, c: 0.75 } };
+// مهلة قصيرة كتير = بيتأكّد الخطأ قبل ما المحرك يتراجع عنه، فبيعلّم الصح غلط
+const SENS = { fast: { ms: 400, c: 0.65 }, mid: { ms: 600, c: 0.7 }, slow: { ms: 900, c: 0.75 } };
 // وضع عرض الأخطاء: now = فوراً وقت ما تغلط، end = كلها بعد ما توقف التسميع
+const flags = createFlags({ store, base: __DL_BASE__, build: __BUILD__ });
+const report = createReporter({ store, build: __BUILD__, submit: (body) => feedback.submit(body) });
+addEventListener("error", (e) => { if (e.error) report("error", e.error); });
+addEventListener("unhandledrejection", (e) => { if (e.reason?.name !== "AbortError" && e.reason?.name !== "NotAllowedError") report("promise", e.reason); });
 const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
 const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // الافتراضي: متوسط (أقل إنذارات كاذبة)
 // كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
@@ -1099,13 +1111,13 @@ const PRON = {
   letters: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
   full: undefined, // كل الأصناف
 };
-const tashMode = () => (["off", "vowels", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
+const tashMode = () => flags.off("tashkeel") ? "off" : (["off", "vowels", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // مستوى دقة التشكيل: slipNeed = كم لازم الصوت المسموع يتفوّق على المكتوب (الافتراضي 5)، minConf = حد ثقة التعرّف (الافتراضي 0.75).
 // "حاد" بيلقط أكثر (وممكن يغلّط أكثر)، "هادي" بيحكم بس لما يكون متأكد. العتبات هي نقطة بداية للمعايرة على جهازك.
 const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: {}, calm: { slipNeed: 6.5, minConf: 0.85 } };
-const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "sharp");
+const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
@@ -1214,6 +1226,7 @@ function markSkipped(me, from, to, mistakes) {
 
 // مراقب تاني بيسمع نفس الصوت على كل المصحف: إذا القارئ انتقل لسورة تانية بيزمّر زمرة خاصة
 function watchSurah(tilawa, me, seg) {
+  if (flags.off("surahWatch")) return;
   try {
     const watch = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.65 });
     let other = 0, count = 0;
@@ -1244,19 +1257,36 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     policyFor(tilawa),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
-  session.subscribe((e) => {
+  const held = new Map();   // أخطاء على كلمات لسا ما وصلها القارئ
+  const onEvent = (e) => {
+    if (e.type === "checker" && inSeg(e.location, seg, fromAyah)) {
+      held.delete(e.id);
+      if (e.state !== "resolved" && e.state !== "uncertain") {
+        const g = gate(wordPos(e.location), me.far ? wordPos(me.far) : 0, me.reached ? wordPos(me.reached) : 0);
+        if (g === "hold") held.set(e.id, e);
+        if (g !== "now") return;
+      }
+    }
     if (e.type === "position") {
       const c = e.observed?.[0];
       const w = c?.word;
       if (!w || e.state !== "locked") return; // لا نتبع التخمينات الملتبسة أو غير المثبّتة
-      if (!inSeg(w, seg, fromAyah)) { noteWrongPosition(me, w); return; }
+      // الرجوع لآيات قبل نقطة البداية (نفس السورة) إعادة مو غلط
+      if (!inSeg(w, seg, fromAyah)) { if (w.surah === seg.surah && w.ayah < fromAyah) me.drift = null; else noteWrongPosition(me, w); return; }
       // تتبّع القارئ: إذا الموضع الجديد بيكمّل القراءة (لقدّام لحد 10 كلمات) منقبله مباشرة، حتى لو المحرك لسا
       // "متوقع" كلمة قبله (القارئ غلط/نطّ كلمات وكمّل). الأخطاء نفسها بيعلنها checker، فما في داعي نوقف المؤشر.
       const prev = me.reached;
       let rewound = false;
-      if (!followsReading(prev, w, 10)) {
+      if (isBehind(prev, w)) {
+        // إعادة (لأي مسافة لورا): بدون صفارة أبداً، ومنلحق القارئ بعد قراءتين متتابعتين.
+        me.drift = null;
+        me.cand = { surah: w.surah, ayah: w.ayah, word: w.word, count: isCoherent(me.cand, w) ? me.cand.count + 1 : 1 };
+        if (me.cand.count < 2) return;
+        rewound = true;
+        held.clear();
+      } else if (!followsReading(prev, w, 10)) {
         // موضع بعيد عن اللي قبله: إعادة الآية من أولها، رجوع للآية السابقة، أو غلط ثم متابعة بعد قفزة قصيرة.
         const local = !!prev && w.surah === prev.surah && Math.abs(w.ayah - prev.ayah) <= 1;
         const c = me.cand;
@@ -1268,7 +1298,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
           const gap = prev && w.surah === prev.surah ? w.ayah - prev.ayah : 0;
           const forward = gap > 1 && gap <= 5;
           if (me.cand.count < (forward ? 3 : 5)) { if (!forward) noteWrongPosition(me, w); return; }
-          if (forward) markSkipped(me, prev, w, mistakes);
+          // اللي قراه قبل ما يرجع مو "منطوط"
+          if (forward && wordPos(w) > wordPos(me.far)) markSkipped(me, me.far, w, mistakes);
         } else if (me.cand.count < need) return;             // ننتظر تأكيد من غير صفارة
         rewound = w.ayah < prev.ayah || (w.ayah === prev.ayah && w.word < prev.word - 1);
       } else {
@@ -1287,6 +1318,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
+      if (!me.far || wordPos(w) > wordPos(me.far)) me.far = w;
+      for (const [id, x] of held) if (wordPos(x.location) <= wordPos(me.far)) { held.delete(id); onEvent(x); }
       $("text").querySelector(".cur")?.classList.remove("cur");
       el.classList.add("cur");
       me.words ??= [...$("text").querySelectorAll(".w")].filter((x) => {
@@ -1345,7 +1378,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       }
       if (run === me) setStatus(t("listening", num(mistakes.size)));
     }
-  });
+  };
+  session.subscribe(onEvent);
 
   run = me;
   watchSurah(tilawa, me, seg);
@@ -2948,6 +2982,10 @@ async function checkUpdate() {
   } catch {}
 }
 checkUpdate();
+flags.refresh();
+const diedLoading = store.get("engineLoading") === "1";
+store.set("engineLoading", "");
+document.addEventListener("visibilitychange", () => { if (!document.hidden) flags.refresh(); });
 
 const feedback = createFeedback({
   store,
@@ -2965,6 +3003,7 @@ const feedback = createFeedback({
     return { ok: r.ok && res.ok === true, status: r.status, error: res.error };
   },
 });
+if (diedLoading) report("engine-killed", "التطبيق تسكّر أثناء تحميل المحرك (غالباً ذاكرة)");
 addEventListener("online", () => void feedback.flush());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void feedback.flush(); });
 setTimeout(() => void feedback.flush(), 3000);

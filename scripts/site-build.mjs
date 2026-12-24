@@ -14,7 +14,8 @@ await mkdir("public", { recursive: true });
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const r = await fetch(`${API}/repos/${REPO}/releases/latest`, { headers: H });
 if (!r.ok) {
-  console.log(`⚠ ما قدرت أجيب آخر إصدار (${r.status}). بنبني الصفحة بدون android.json/windows.json.`);
+  // نوقف هون: النشر بيمسح الموقع، فبدون android.json/windows.json بينقطع التحديث
+  throw new Error(`ما قدرت أجيب آخر إصدار (${r.status})`);
 } else {
   const rel = await r.json();
   const build = Number(String(rel.tag_name).replace(/\D/g, "")) || 0;
@@ -32,6 +33,7 @@ const sub = (txt) => txt.replaceAll("__DL_BASE__", SITE).replaceAll("__SITE_URL_
 await writeFile("public/index.html", sub(await readFile("docs/index.html", "utf8")));
 for (const file of ["tasmee-quran.html", "tasheeh-tilawa.html", "hifz-quran.html"])
   await writeFile(`public/${file}`, sub(await readFile(`docs/${file}`, "utf8")));
+await copyFile("docs/flags.json", "public/flags.json");
 await copyFile("docs/google3755f8517da00a39.html", "public/google3755f8517da00a39.html");
 await writeFile("public/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc></url>\n  <url><loc>${SITE}/tasmee-quran.html</loc></url>\n  <url><loc>${SITE}/tasheeh-tilawa.html</loc></url>\n  <url><loc>${SITE}/hifz-quran.html</loc></url>\n</urlset>\n`);

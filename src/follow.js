@@ -1,0 +1,10 @@
+// قرارات الرجوع للإعادة (منطق صافي، بدون DOM، ليكون قابل للفحص)
+export const isBehind = (prev, w) => !!prev && !!w && prev.surah === w.surah &&
+  (w.ayah < prev.ayah || (w.ayah === prev.ayah && w.word < prev.word - 1));
+// قراءتين متتابعتين: نفس الآية لقدّام، أو أول الآية اللي بعدها (للآيات القصيرة)
+export const isCoherent = (c, w) => !!c && c.surah === w.surah &&
+  ((w.ayah === c.ayah && w.word >= c.word && w.word - c.word <= 4) || (w.ayah === c.ayah + 1 && w.word <= 2));
+
+// المحرك ممكن يعلّم كلمات لسا ما وصلها القارئ (خصوصاً وقت الإعادة). ما منعلن خطأ قبل ما يعدّي القارئ الكلمة:
+// now = اعرضه، hold = استنى ليوصلها، drop = القارئ عم يعيد، فالحكم على كلمة قدّامه مو صحيح.
+export const gate = (pos, far, reached) => (pos <= far ? "now" : reached < far ? "drop" : "hold");
