@@ -54,16 +54,15 @@ const STR = {
     surahWord: "سورة", juzWord: "الجزء", pageWord: "صفحة", ayahsWord: "آية", meccan: "مكية", medinan: "مدنية",
     prev: "السابق", next: "التالي", updateTitle: "في نسخة جديدة من التطبيق", updateBtn: "حدّث",
     menu: "القائمة", acctSection: "الحساب", acctTitleNew: "إنشاء حساب", acctTitleLogin: "تسجيل الدخول",
-    acctName: "اسم المستخدم", acctPass: "كلمة السر", acctPass2: "أعد كتابة كلمة السر", acctCreate: "إنشاء الحساب", acctLogin: "دخول",
+    acctName: "اسم المستخدم", acctPass: "كلمة السر", acctPass2: "أعد كتابة كلمة السر", acctLogin: "دخول",
     acctRemember: "تذكرني على هذا الجهاز", acctForgot: "نسيت كلمة السر؟", spamNote: "إذا لم يصلك الرمز تحقق من الرسائل غير المرغوب فيها (Spam).",
-    errName: "اكتب اسم المستخدم", errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
+    errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    hornTitle: "قوة صوت الصفارة", hornMid: "عادي", hornLoud: "عالي", hornMax: "أعلى شي",
-    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد. «تجويد» يضيف الغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
     tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
     tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
-    tashLvlHint: "«حاد» بيلقط حركات أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» هو الإعداد الأصلي للمحرك. غيّر وجرّب بقراءتك.",
+    tashLvlHint: "«حاد» بيلقط أخطاء أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» بينهم. غيّر وجرّب بقراءتك.", navShare: "مشاركة التطبيق",
     tashMaddDetail: (h, w) => `مدّيته ≈ ${h} حركة والمطلوب ${w}`, tashMissing: (x) => `نقصت: ${x}`, tashExtra: (x) => `زيادة: ${x}`, tashSwap: (got, want) => `قلت ${got} بدل ${want}`,
     tashCount: (n) => `${n} ملاحظة تشكيل`,
     pickFrom: "ابدأ من آية", pickTo: "وقّف عند آية", pickSearch: "ابحث…", pickNone: "ما في نتائج", tashNoVerifier: "كشف التشكيل متوقف: نموذج التحقق ما انحمّل (جرّب إعادة التشغيل مع النت)",
@@ -77,19 +76,9 @@ const STR = {
     wrongReading: "تنبيه: ابتعدت القراءة عن المقطع المحدد. أبقينا التحديد بمكانه حتى لا نقفز إلى آية متشابهة.",
     startTimeout: "تأخر تشغيل محرك التسميع. أوقفنا المحاولة؛ تحقق من الاتصال أو أعد المحاولة.",
     startCancelled: "تم إلغاء تجهيز التسميع.",
-    findDone: (s, a) => `لقيتها: ${s} آية ${a}`, findNone: "ما قدرت أتعرف على الآية. جرّب تقرأ أوضح وأطول شوي",
+    findDone: (s, a) => `لقيتها: ${s} آية ${a}`, 
     gSetSub: "حسابك جاهز. عيّن كلمة سر لتقدر تدخل فيها كمان بدون جوجل", skipPw: "لاحقاً",
     fontColor: "لون الخط", fontColorReset: "الافتراضي", allahRed: "اسم الجلالة بالأحمر", allahRedHint: "يلوّن «الله» وما التصق به مثل «والله» و«بالله» بلون أحمر غامق",
-    waqfNav: "رموز الوقف", waqfTitle: "رموز الوقف والعلامات", waqfIntro: "علامات صغيرة فوق كلمات المصحف تدلّك وين تقف وين تكمل:",
-    waqfNote: "بعض المصاحف تكتب هالعلامات بحروف مثل «ص»، لكن مصحف التطبيق (مصحف المدينة) يستعمل الرموز اللي فوق.",
-    wm: ["وقف لازم", "يجب الوقف هون حتى ما يتغيّر المعنى"],
-    wl: ["ممنوع الوقف", "لا تقف هون، كمّل القراءة (وإذا وقعت على رأس آية فالوقف جائز)"],
-    wj: ["وقف جائز", "الوقف والوصل متساويان"],
-    ws: ["الوصل أولى", "يجوز الوقف لكن الأفضل تكمّل"],
-    wq: ["الوقف أولى", "يجوز الوصل لكن الأفضل تقف"],
-    wt: ["معانقة", "ثلاث نقاط بمكانين قريبين: قف عند واحد منهما فقط، أو كمّل بدون وقوف، ولا تقف عندهما معاً"],
-    wk: ["سكتة", "وقفة قصيرة بدون تنفّس ثم تكمّل (أربعة مواضع بالقرآن)"],
-    wsj: ["سجدة التلاوة", "موضع سجدة تلاوة"],
     compat: "وضع التوافق للجوالات الضعيفة", compatHint: "يشغّل محرك التسميع على المعالج بدل كرت الشاشة. جرّبه إذا كان التطبيق بطيء أو بيعلّق وقت التسميع.",
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
@@ -125,7 +114,7 @@ const STR = {
     errEmail: "اكتب بريد إلكتروني صحيح", errCode: "الكود غلط أو انتهت صلاحيته", errNet: "ما في اتصال بالنت",
     errRate: "طلبات كتير. استنى شوي وجرّب من جديد", errSame: "كلمة السر الجديدة نفس القديمة",
     errDesktopOld: "دخول جوجل على الكمبيوتر بدو آخر نسخة من التطبيق", errGTimeout: "انتهى وقت الانتظار. جرّب مرة ثانية", errGCancel: "تم إلغاء الدخول بجوجل. جرّب مرة ثانية",    navSabr: "السبر", sabrIntro: "اختر الأجزاء أو السورة وعدد الأخطاء المسموح بها. في السبر الصوتي يتلو الشيخ آيةً وتُكمل أنت بصوتك، فيستمع التطبيق إليك ويحتسب أخطاءك ثم يعرض النتيجة من ١٠٠.",
-    sabrScope: "المقطع المطلوب", sabrJuzMode: "الأجزاء", sabrPagesMode: "الصفحات", sabrFromJuz: "من الجزء", sabrToJuz: "إلى الجزء", sabrFromPage: "من الصفحة", sabrToPage: "إلى الصفحة",
+    sabrScope: "المقطع المطلوب", sabrJuzMode: "الأجزاء", sabrFromJuz: "من الجزء", sabrToJuz: "إلى الجزء", sabrFromPage: "من الصفحة", sabrToPage: "إلى الصفحة",
     sabrScopeInfo: (n, p1, p2) => `يضمّ المقطع ${num(n)} آية، من الصفحة ${p1} إلى الصفحة ${p2}`, sabrMist: "عدد الأخطاء المسموح بها", sabrMistHint: "إذا تجاوزت أخطاؤك هذا العدد فلن تُعدّ ناجحًا.",
     sabrStop: "إنهاء السبر عند تجاوز الأخطاء المسموحة", sabrStopHint: "يتوقف السبر فور تجاوز الحدّ المسموح، وتُحتسب الأسئلة المتبقية خاطئة.",
     sabrCount: "عدد الأسئلة", sabrStart: "ابدأ السبر", sabrErrFew: "المقطع قصير جداً، يُرجى توسيع النطاق",
@@ -162,16 +151,15 @@ const STR = {
     surahWord: "Surah", juzWord: "Juz", pageWord: "Page", ayahsWord: "ayahs", meccan: "Meccan", medinan: "Medinan",
     prev: "Previous", next: "Next", updateTitle: "A new version is available", updateBtn: "Update",
     menu: "Menu", acctSection: "Account", acctTitleNew: "Create account", acctTitleLogin: "Sign in",
-    acctName: "Username", acctPass: "Password", acctPass2: "Repeat password", acctCreate: "Create account", acctLogin: "Sign in",
+    acctName: "Username", acctPass: "Password", acctPass2: "Repeat password", acctLogin: "Sign in",
     acctRemember: "Remember me on this device", acctForgot: "Forgot password?", spamNote: "If the code doesn’t arrive, check your spam folder.",
-    errName: "Enter a username", errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
+    errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    hornTitle: "Alert volume", hornMid: "Normal", hornLoud: "Loud", hornMax: "Maximum",
-    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda and madd. “Tajweed” adds ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda, madd and look-alike letters. “Tajweed” adds ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
     tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
     tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
-    tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” is the engine's own default. Try them with your recitation.",
+    tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” sits in between. Try them with your recitation.", navShare: "Share the app",
     tashMaddDetail: (h, w) => `held ≈ ${h} counts, needed ${w}`, tashMissing: (x) => `missing: ${x}`, tashExtra: (x) => `extra: ${x}`, tashSwap: (got, want) => `said ${got} instead of ${want}`,
     tashCount: (n) => `${n} pronunciation note(s)`,
     pickFrom: "Start from ayah", pickTo: "Stop at ayah", pickSearch: "Search…", pickNone: "No results", tashNoVerifier: "Diacritics check is off: the verifier model did not load (restart with internet)",
@@ -182,19 +170,9 @@ const STR = {
     errNowHint: "Mistakes show up as soon as you make them.", errEndHint: "All mistakes are shown after you stop reciting.",
     listeningEnd: "Listening… I'll show your mistakes when you stop", findTimeout: "Search setup took too long. The attempt was stopped; please try again.",
     wrongReading: "Notice: the recitation moved away from the selected passage. The highlight is held to avoid jumping to a similar ayah.",
-    findDone: (s, a) => `Found: ${s} ayah ${a}`, findNone: "Couldn't recognise the ayah. Try reciting clearer and a bit longer",
+    findDone: (s, a) => `Found: ${s} ayah ${a}`, 
     gSetSub: "Your account is ready. Set a password so you can also sign in without Google", skipPw: "Later",
     fontColor: "Text colour", fontColorReset: "Default", allahRed: "Name of Allah in red", allahRedHint: "Colours “Allah” and attached forms like “wallah” and “billah” dark red",
-    waqfNav: "Stop signs", waqfTitle: "Stop signs and marks", waqfIntro: "Small marks above the words of the Mushaf tell you where to stop and where to continue:",
-    waqfNote: "Some Mushafs write these with letters such as “ص”; the app’s Mushaf (Madinah) uses the symbols above.",
-    wm: ["Obligatory stop", "Stop here, otherwise the meaning changes"],
-    wl: ["Do not stop", "Keep reading (stopping at the end of an ayah is allowed)"],
-    wj: ["Permitted stop", "Stopping and continuing are equal"],
-    ws: ["Continue is better", "Stopping is allowed but continuing is preferred"],
-    wq: ["Stop is better", "Continuing is allowed but stopping is preferred"],
-    wt: ["Mutual (mu‘anaqah)", "Three dots at two nearby places: stop at one of them only, or at neither, never both"],
-    wk: ["Short pause", "A brief pause without taking a breath, then continue (four places in the Quran)"],
-    wsj: ["Prostration", "A place of prostration of recitation"],
     compat: "Compatibility mode for slower phones", compatHint: "Runs the recitation engine on the processor instead of the graphics chip. Try it if the app is slow or freezes while reciting.",
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
@@ -232,7 +210,7 @@ const STR = {
     errEmail: "Enter a valid email", errCode: "The code is wrong or has expired", errNet: "No internet connection",
     errRate: "Too many requests. Wait a bit and try again", errSame: "The new password is the same as the old one",
     errDesktopOld: "Google sign-in on desktop needs the latest app version", errGTimeout: "Timed out. Please try again", errGCancel: "Google sign-in was cancelled. Try again",    navSabr: "Quiz", sabrIntro: "Pick juz or a surah and how many mistakes are allowed. In the voice quiz the Sheikh recites an ayah and you continue aloud; the app listens, counts your mistakes and gives your score out of 100.",
-    sabrScope: "Section to be tested", sabrJuzMode: "Juz", sabrPagesMode: "Pages", sabrFromJuz: "From juz", sabrToJuz: "To juz", sabrFromPage: "From page", sabrToPage: "To page",
+    sabrScope: "Section to be tested", sabrJuzMode: "Juz", sabrFromJuz: "From juz", sabrToJuz: "To juz", sabrFromPage: "From page", sabrToPage: "To page",
     sabrScopeInfo: (n, p1, p2) => `${num(n)} ayahs · pages ${p1} to ${p2}`, sabrMist: "Mistakes allowed", sabrMistHint: "If your mistakes go over this number, you don't pass.",
     sabrStop: "End the quiz when mistakes run out", sabrStopHint: "Stops as soon as you exceed the allowed mistakes; unanswered questions count as wrong.",
     sabrCount: "Number of questions", sabrStart: "Start the quiz", sabrErrFew: "This section is too short, widen the range a bit",
@@ -664,7 +642,6 @@ function route() {
   else if (screen === "admin") void loadAdminData();
 }
 
-const WAQF = [["wm", "م", "\u06D8"], ["wl", "لا", "\u06D9"], ["wj", "ج", "\u06DA"], ["ws", "صلى", "\u06D6"], ["wq", "قلى", "\u06D7"], ["wt", "∴", "\u06DB"], ["wk", "س", "\u06DC"], ["wsj", "۩", ""]];
 async function renderRights() {
   const box = $("licText");
   if (box.textContent) return;
@@ -1156,22 +1133,29 @@ const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // �
 const PRON = {
   vowels: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda"],
   letters: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
-  full: undefined, // كل الأصناف
 };
-const tashMode = () => flags.off("tashkeel") ? "off" : (["off", "vowels", "full"].includes(store.get("tash")) ? store.get("tash") : "vowels");
+// التشكيل شغّال دائماً، والتجويد خيار للمستخدم (والإدارة فيها توقف التنين مؤقتاً)
+const tajweedOn = () => (store.get("tajweed") || (store.get("tash") === "full" ? "on" : "off")) === "on";
+const tashMode = () => (flags.off("tashkeel") ? "off" : tajweedOn() ? "full" : "vowels");
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
-// مستوى دقة التشكيل: slipNeed = كم لازم الصوت المسموع يتفوّق على المكتوب (الافتراضي 5)، minConf = حد ثقة التعرّف (الافتراضي 0.75).
-// "حاد" بيلقط أكثر (وممكن يغلّط أكثر)، "هادي" بيحكم بس لما يكون متأكد. العتبات هي نقطة بداية للمعايرة على جهازك.
-const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: {}, calm: { slipNeed: 6.5, minConf: 0.85 } };
+// عتبات متحفّظة: ما منعلن خطأ تشكيل أو تجويد إلا لما المحرك يكون واثق. ما بتأثر على السرعة.
+const TASH = {
+  slipNeed: 6,             // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
+  minConf: 0.85,           // الافتراضي 0.75
+  articulatoryBelow: 0.08, // غنة/قلقلة/تفخيم، الافتراضي 0.2: الأقل = أخطاء أقل
+  // المد القصير بينحسب بس إذا قصير بوضوح، والعارض للسكون (5) جائز قصره فما منحكم عليه
+  maddShortByClass: { 3: 1.35, 4: 2, 5: 0, 7: 1.35 },
+};
+// حدّة الكشف: "عادي" هي العتبات المتحفّظة فوق (الافتراضي)، "حاد" بيلقط أكثر، "هادي" بيحكم بس لما يكون متأكد
+const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { ...TASH, slipNeed: 7.5 } };
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
   const m = tashMode();
   if (m !== "off" && hasVerifier(tilawa)) {
-    const lvl = TASH_LVL[tashLevel()];
-    p.pronunciation = { classes: m === "full" ? [...PRON.vowels, "ghunna", "qalqalah", "tafkheem"] : PRON.vowels, ...lvl };
+    p.pronunciation = { classes: m === "full" ? [...PRON.letters, "ghunna", "qalqalah", "tafkheem"] : PRON.letters, ...TASH_LVL[tashLevel()] };
   }
   return p;
 };
@@ -1192,6 +1176,10 @@ function tashDetail(e) {
     while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
     let suf = 0;
     while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+    if (e.errorClass?.startsWith("consonant_")) {
+      const at = [...a].findIndex((c, i) => c !== b[i]);
+      return at < 0 || !b[at] ? "" : t("tashSwap", `«${b[at]}»`, `«${a[at]}»`);
+    }
     const marks = (x) => x.replace(/[^aiuAIU~]/g, "");
     const want = marks(a.slice(pre, a.length - suf)), got = marks(b.slice(pre, b.length - suf));
     if (want === got) return "";
@@ -1226,14 +1214,6 @@ function followsReading(previous, next, maxWords = 10) {
     return !!prevAyah && previous.word >= Math.max(1, prevAyah.words.length - 2) && next.word <= 3;
   }
   return false;
-}
-// لا نسمح بالرجوع إلى آية سابقة بسبب تخمين واحد: نطلب بداية متتابعة
-// من الآية السابقة مباشرة، ثم نعتمد الإعادة بعد ثلاث كلمات متماسكة.
-function isReplayStep(previous, next, replay) {
-  if (!previous || !next || previous.surah !== next.surah || next.ayah !== previous.ayah - 1) return false;
-  if (next.word < 1 || next.word > 3) return false;
-  if (!replay || replay.ayah !== next.ayah || replay.surah !== next.surah) return next.word <= 2;
-  return next.word > replay.word && next.word <= replay.word + 3;
 }
 function noteWrongPosition(me, word) {
   const now = performance.now();
@@ -1304,7 +1284,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
     policyFor(tilawa),
   );
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
-  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, replay: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
+  const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
   const held = new Map();   // أخطاء على كلمات لسا ما وصلها القارئ
   const onEvent = (e) => {
@@ -1353,7 +1333,6 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         rewound = !!prev && w.ayah === prev.ayah && w.word < prev.word - 1;
       }
       me.cand = null;
-      me.replay = null;
       // لما القارئ يعيد الآية: نشيل علامات "مشكوك فيها" القديمة (البرتقالية/المنقطة)، الأخطاء المؤكدة بتضل لحد ما يصححها المحرك.
       if (rewound) for (const [id, x] of mistakes) if (x?.classList.contains("warn") && !x.classList.contains("bad")) { x.classList.remove("warn"); mistakes.delete(id); }
       if (rewound && me.tash) for (const [id, x] of me.tash) {
@@ -1393,7 +1372,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         const detail = tashDetail(e);
         if (me.errMode === "end") { me.log.set(e.id, { state: "confirmed", pron: e.errorClass, detail, el }); return; }
         markTash(me, e.id, e.errorClass, el, detail);
-        if (TASH_BEEP && PRON.vowels.includes(e.errorClass)) alarm("tash");
+        if (TASH_BEEP) alarm("tash");
         if (run === me) setStatus(`${el ? `«${el.textContent.trim()}»: ` : ""}${tashText(e.errorClass, detail)}`);
         return;
       }
@@ -2057,19 +2036,19 @@ const seg = (el, opts, cur, set) =>
     return b;
   }));
 function buildSegs() {
-  seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => {
-    store.set("sens", v);
-    buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
-    setStatus(run ? t("sensNext") : t("sensSaved"));
-  });
-  seg($("segTash"), [["off", t("tashOff")], ["vowels", t("tashVowels")], ["full", t("tashFull")]], tashMode(), (v) => {
-    store.set("tash", v);
+  seg($("segTajweed"), [["off", lang === "ar" ? "مطفي" : "Off"], ["on", lang === "ar" ? "شغّال" : "On"]], tajweedOn() ? "on" : "off", (v) => {
+    store.set("tajweed", v);
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
   seg($("segTashLvl"), [["sharp", t("tashLvlSharp")], ["normal", t("tashLvlNormal")], ["calm", t("tashLvlCalm")]], tashLevel(), (v) => {
     store.set("tashlvl", v);
     buildSegs();
+    setStatus(run ? t("sensNext") : t("sensSaved"));
+  });
+  seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => {
+    store.set("sens", v);
+    buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
   seg($("segErr"), [["now", t("errNow")], ["end", t("errEnd")]], errMode(), (v) => {
@@ -3062,7 +3041,6 @@ if (diedLoading) report("engine-killed", "التطبيق تسكّر أثناء �
 addEventListener("online", () => void feedback.flush());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void feedback.flush(); });
 setTimeout(() => void feedback.flush(), 3000);
-const sentText = (sent, ok) => (sent ? ok : sent === null ? "سجّل الدخول أولاً لترسل." : "انحفظت على جهازك، وبتنبعت تلقائياً بعدين.");
 const support = createSupport({
   box: $("noteBox"), button: $("support"), busy: () => !!run,
   onRound: (n, mask) => { flags.setMask(mask); ratingRound = n; maybeAskRating(); },
@@ -3109,12 +3087,16 @@ addEventListener("hashchange", () => { $("noteBox").hidden = true; });
   const link = __SITE__ || __DL_BASE__;
   const pitch = "سمّع القرآن بصوتك وبدون نت بعد التثبيت، مع تنبيه لمواضع الخطأ. تطبيق «رتّل مع الآغا» مجاني:";
   // أندرويد: ورقة المشاركة الأصلية. غيره: navigator.share أو نسخ الرابط
+  const copy = async (text, btn) => { await navigator.clipboard.writeText(`${text}\n${link}`); btn.textContent = "نُسخ الرابط"; };
   const share = async (text, btn) => {
     try {
       if (window.Capacitor?.isNativePlatform?.()) await Share.share({ title: "رتل مع الاغا", text, url: link });
       else if (navigator.share) await navigator.share({ title: "رتل مع الاغا", text, url: link });
-      else { await navigator.clipboard.writeText(`${text}\n${link}`); btn.textContent = "نُسخ الرابط"; }
-    } catch {}
+      else await copy(text, btn);
+    } catch (e) {
+      // إذا ورقة المشاركة ما اشتغلت (مو إلغاء من المستخدم) منرجع لنسخ الرابط
+      if (e?.name !== "AbortError" && !/cancel/i.test(e?.message || "")) await copy(text, btn).catch(() => {});
+    }
   };
   const box = document.createElement("section");
   box.className = "card app-info";
@@ -3122,12 +3104,13 @@ addEventListener("hashchange", () => { $("noteBox").hidden = true; });
     <div class="row-btns"><button type="button" data-a="share">مشاركة التطبيق</button><button type="button" data-a="note">إرسال ملاحظة</button></div>
     <small>التطبيق مجاني دون إعلانات أو مشتريات.<br><a class="rights-link" href="#/rights">الحقوق والرخص</a></small><button type="button" data-a="delete">حذف حسابي</button>`;
   box.onclick = (e) => {
-    const { a, s } = e.target.dataset || {};
+    const { a } = e.target.dataset || {};
     if (a === "share") share(pitch, e.target);
     if (a === "note") openNote();
     if (a === "delete") void deleteAccount(e.target);
   };
   $("settings").append(box);
+  $("shareBtn").onclick = () => share(pitch, $("shareBtn").querySelector("span"));
 })();
 
 $("support").addEventListener("click", () => { if (!run) openNote(); });   // مو أثناء التسميع

@@ -29,6 +29,7 @@
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
     <symbol id="i-quiz" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 9l2 2 4-4M9 16h6"/></symbol>
@@ -214,19 +215,14 @@
     </div>
   </section>
   <section class="card">
-    <label class="lbl" data-i="sensTitle"></label>
-    <nav id="segSens" class="seg"></nav>
-    <small data-i="sensHint"></small>
-  </section>
-  <section class="card">
-    <label class="lbl" data-i="tashTitle"></label>
-    <nav id="segTash" class="seg"></nav>
-    <small data-i="tashHint"></small>
-  </section>
-  <section class="card">
+      <label class="lbl">أحكام التجويد (غنة، قلقلة، تفخيم)</label>
+      <nav id="segTajweed" class="seg"></nav>
     <label class="lbl" data-i="tashLvlTitle"></label>
     <nav id="segTashLvl" class="seg"></nav>
     <small data-i="tashLvlHint"></small>
+    <label class="lbl" data-i="sensTitle"></label>
+    <nav id="segSens" class="seg"></nav>
+    <small data-i="sensHint"></small>
   </section>
   <section class="card">
     <div class="switch-row">
@@ -379,6 +375,7 @@
     <button data-go="#/sabr"><svg><use href="#i-quiz"/></svg><span data-i="navSabr"></span></button>
     <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
     <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>
+    <button id="shareBtn" type="button"><svg><use href="#i-share"/></svg><span data-i="navShare"></span></button>
     <button id="adminNav" data-go="#/admin" hidden><svg><use href="#i-chart"/></svg><span>لوحة الإدارة</span></button>
   </nav>
   <button id="logoutBtn" class="d-logout"><svg><use href="#i-logout"/></svg><span data-i="acctLogout"></span></button>
