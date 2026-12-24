@@ -4,6 +4,10 @@ import { readFile as readText } from "node:fs/promises";
 import { mkdir, readFile, writeFile, copyFile, rm, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { PageList, SurahList, JuzList } from "quran-meta/hafs";
 import { MODEL_REGISTRY } from "@tilawa/core";
 
@@ -93,31 +97,57 @@ await build({
   },
 });
 
+// tilawa.dev حذف نماذج v3 (صدرت المكتبة 3.0.0). فإذا التنزيل فشل منطلع النموذج نفسه من آخر إصدار منشور إلنا،
+// وبكل الحالات منتأكد من الـ sha256.
+const RELEASE = "https://github.com/ahmad117117/ahmad117117.github.io/releases/latest/download/";
+const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+let oldRelease; // ينزل الملف مرة واحدة بس
+
+async function openRelease() {
+  const dir = await mkdtemp(join(tmpdir(), "release-"));
+  const name = tierName === "full" ? "Rattil-Al-Agha.exe" : "rattil.apk";
+  console.log("تنزيل آخر إصدار منشور:", RELEASE + name);
+  const res = await fetch(RELEASE + name);
+  if (!res.ok) throw new Error(`فشل تنزيل الإصدار السابق: ${res.status}`);
+  const pkg = join(dir, name);
+  await writeFile(pkg, Buffer.from(await res.arrayBuffer()));
+
+  if (tierName !== "full") // APK: ملف zip عادي
+    return (rel) => execFileSync("unzip", ["-p", pkg, `assets/public/v3/${rel}`], { maxBuffer: 256 * 1024 * 1024 });
+
+  // ويندوز: المثبّت ← app-64.7z ← app.asar ← www
+  execFileSync("7z", ["x", "-y", `-o${join(dir, "nsis")}`, pkg], { stdio: "ignore" });
+  const inner = (await readdir(join(dir, "nsis"), { recursive: true })).find((f) => f.endsWith("app-64.7z"));
+  if (!inner) throw new Error("ما لقيت app-64.7z جوّا المثبّت");
+  execFileSync("7z", ["x", "-y", `-o${join(dir, "app")}`, join(dir, "nsis", inner)], { stdio: "ignore" });
+  const { extractFile } = await import("@electron/asar");
+  return (rel) => extractFile(join(dir, "app", "resources", "app.asar"), join("www", "v3", ...rel.split("/")));
+}
+
+async function addModel(rel, hash) {
+  let bytes;
+  try {
+    console.log("تنزيل النموذج:", "https://tilawa.dev/v3/" + rel);
+    const res = await fetch("https://tilawa.dev/v3/" + rel);
+    if (!res.ok) throw new Error(String(res.status));
+    bytes = Buffer.from(await res.arrayBuffer());
+  } catch (e) {
+    console.warn(`تعذّر التنزيل من tilawa.dev (${e.message})، رح ناخده من آخر إصدار`);
+    oldRelease ??= openRelease();
+    bytes = (await oldRelease)(rel);
+  }
+  if (sha256(bytes) !== hash) throw new Error(`النموذج تالف (sha256): ${rel}`);
+  await mkdir(dirname(`www/v3/${rel}`), { recursive: true });
+  await writeFile(`www/v3/${rel}`, bytes);
+  console.log("✔", rel, bytes.length);
+}
+
 if (!noModel) {
   const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
-  const rel = tier.base + tier.manifest.file;
-  const url = "https://tilawa.dev/v3/" + rel;
-  console.log("تنزيل النموذج:", url);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`فشل تنزيل النموذج: ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  if (createHash("sha256").update(bytes).digest("hex") !== tier.sha256) throw new Error("النموذج تالف (sha256)");
-  await mkdir(`www/v3/${tier.base}`, { recursive: true });
-  await writeFile(`www/v3/${rel}`, bytes);
-
+  await addModel(tier.base + tier.manifest.file, tier.sha256);
   // نموذج التحقق من الكلمة (V5 word verifier، 2.2MB): هو اللي بيفحص الحركات (فتحة/كسرة/ضمة) والشدة داخل الكلمة.
   // بدونه وضع النطق بيشتغل بنص قوته. المحرك بيجيبه من <assetBase>/models/... فنحطه بنفس المسار.
   const vf = MODEL_REGISTRY.verifier;
-  if (vf) {
-    const vurl = "https://tilawa.dev/v3/" + vf.base + vf.file;
-    console.log("تنزيل نموذج التشكيل:", vurl);
-    const vres = await fetch(vurl);
-    if (!vres.ok) throw new Error(`فشل تنزيل نموذج التشكيل: ${vres.status}`);
-    const vbytes = Buffer.from(await vres.arrayBuffer());
-    if (vbytes.length !== vf.bytes) throw new Error("نموذج التشكيل ناقص");
-    if (createHash("sha256").update(vbytes).digest("hex") !== vf.sha256) throw new Error("نموذج التشكيل تالف (sha256)");
-    await mkdir(`www/v3/${vf.base}`, { recursive: true });
-    await writeFile(`www/v3/${vf.base}${vf.file}`, vbytes);
-  }
+  if (vf) await addModel(vf.base + vf.file, vf.sha256);
 }
 console.log("www جاهز ✔");
