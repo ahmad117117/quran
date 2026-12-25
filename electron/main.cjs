@@ -17,7 +17,14 @@ app.whenReady().then(() => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, "") || "index.html";
     const file = path.normalize(path.join(root, rel));
     if (!file.startsWith(root + path.sep)) return new Response("", { status: 403 });
-    return net.fetch(pathToFileURL(file).toString());
+    // هالترويستين بيعزلوا الصفحة (crossOriginIsolated) فبيقدر محرك التسميع يشتغل على أكثر من نواة.
+    // credentialless بتخلّي الصوتيات والصور من المواقع الثانية تضل شغّالة.
+    return net.fetch(pathToFileURL(file).toString()).then((res) => {
+      const headers = new Headers(res.headers);
+      headers.set("Cross-Origin-Opener-Policy", "same-origin");
+      headers.set("Cross-Origin-Embedder-Policy", "credentialless");
+      return new Response(res.body, { status: res.status, headers });
+    });
   });
   const mine = (url) => {
     try { const u = new URL(String(url)); return u.protocol === "app:" && u.hostname === "quran"; }

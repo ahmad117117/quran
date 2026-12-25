@@ -894,21 +894,22 @@ function loadEngine() {
   engineController = controller;
   let timedOut = false;
   const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 90000);
-  const useProxy = store.get("noproxy") !== "1";
+  // الفشل بينتسجّل لهالإصدار بس، وبس إذا التشغيل بدون proxy نجح (انقطاع النت مثلاً ما لازم يطفي الـ Worker للأبد)
+  const useProxy = store.get("noproxy") !== __BUILD__;
   const make = async (proxy) => {
     const ort = await getOrt();
     if (controller.signal.aborted) throw new DOMException("Engine loading aborted", "AbortError");
     try { ort.env.wasm.proxy = proxy; } catch {}
     // WebAssembly متعدد الخيوط يحتاج بيئة معزولة و SharedArrayBuffer.
     // في WebView غير المعزول نستخدم خيطاً واحداً لتقليل مشاكل الذاكرة والتجمّد.
-    try {
-      const hw = Math.max(1, Number(navigator.hardwareConcurrency) || 2);
-      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(2, hw) : 1;
-    } catch {}
+    // المكتبة بترجّع العدد لـ 1 إذا ما مررناه لها بخيار threads. بناخد نص الأنوية (بحد أقصى 4) وبنترك الباقي للواجهة.
+    const hw = Number(navigator.hardwareConcurrency) || 2;
+    const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, Math.floor(hw / 2))) : 1;
     return createTilawa({
       assetBase: new URL("v3/", location.href).href,
       wasmPaths: new URL("v3/runtime/ort/", location.href).href,
       tier: __TIER__,
+      threads,
       ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
       telemetry: false,
       signal: controller.signal,
@@ -921,8 +922,11 @@ function loadEngine() {
       throw firstError;
     }
     if (useProxy) {
-      store.set("noproxy", "1");
-      try { return await make(false); }
+      try {
+        const instance = await make(false);
+        store.set("noproxy", __BUILD__);
+        return instance;
+      }
       catch (fallbackError) { if (engine === attempt) engine = null; throw fallbackError; }
     }
     if (engine === attempt) engine = null;
@@ -1272,7 +1276,12 @@ function watchSurah(tilawa, me, seg) {
       jumpEffect();
       setStatus(`${t("wrongReading").split(":")[0]}: ${t("surahWord")} ${sname(w.surah)}`);
     });
-    const off = me.session.onAudio((audio) => { watch.pushAudio(audio.slice(), 16000).catch(() => {}); });
+    // المراقب نموذج تاني بيضاعف الحمل، وهو أصلاً ما بيزمّر إلا إذا القارئ واقف عن التقدّم 3 ثواني.
+    // فما منغذّيه طول ما القراءة ماشية صح، ومنشغّله أول ما توقف 1.5 ثانية.
+    const off = me.session.onAudio((audio) => {
+      if (performance.now() - (me.lastProgress || 0) < 1500) return;
+      watch.pushAudio(audio.slice(), 16000).catch(() => {});
+    });
     me.session.onEnded(() => { off(); watch.dispose(); });
   } catch (err) { console.warn("[watch] surah watcher unavailable", err); }
 }
