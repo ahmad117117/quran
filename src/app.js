@@ -79,7 +79,7 @@ const STR = {
     findDone: (s, a) => `لقيتها: ${s} آية ${a}`, 
     gSetSub: "حسابك جاهز. عيّن كلمة سر لتقدر تدخل فيها كمان بدون جوجل", skipPw: "لاحقاً",
     fontColor: "لون الخط", fontColorReset: "الافتراضي", allahRed: "اسم الجلالة بالأحمر", allahRedHint: "يلوّن «الله» وما التصق به مثل «والله» و«بالله» بلون أحمر غامق",
-    compat: "وضع التوافق للجوالات الضعيفة", compatHint: "يشغّل محرك التسميع على المعالج بدل كرت الشاشة. جرّبه إذا كان التطبيق بطيء أو بيعلّق وقت التسميع.",
+    compat: "وضع التوافق للجوالات الضعيفة", compatHint: "بيخلّي التسميع أخف وأسرع: بيوقف فحص التشكيل والتجويد وتنبيه الانتقال لسورة تانية. أخطاء الحفظ بتضل تنكشف. شغّله إذا التسميع بطيء أو بيعلّق.",
     idle: "اضغط المايك وابدأ القراءة، أو المس آية لتبدأ منها",
     startFrom: (a) => `البداية من الآية ${a} — اضغط المايك أو ▶`,
     preparing: "عم يجهز المحرك…", listening: (n) => `عم يسمعك… الأخطاء: ${n}`,
@@ -173,7 +173,7 @@ const STR = {
     findDone: (s, a) => `Found: ${s} ayah ${a}`, 
     gSetSub: "Your account is ready. Set a password so you can also sign in without Google", skipPw: "Later",
     fontColor: "Text colour", fontColorReset: "Default", allahRed: "Name of Allah in red", allahRedHint: "Colours “Allah” and attached forms like “wallah” and “billah” dark red",
-    compat: "Compatibility mode for slower phones", compatHint: "Runs the recitation engine on the processor instead of the graphics chip. Try it if the app is slow or freezes while reciting.",
+    compat: "Compatibility mode for slower phones", compatHint: "Makes reciting lighter and faster: turns off harakat/tajweed checks and the wrong-surah alert. Memorization mistakes are still caught. Turn it on if reciting lags or freezes.",
     idle: "Tap the mic and start reciting, or tap an ayah to start from it",
     startFrom: (a) => `Starting from ayah ${a} — tap the mic or ▶`,
     preparing: "Preparing the engine…", listening: (n) => `Listening… mistakes: ${n}`,
@@ -887,6 +887,13 @@ let run = null;   // جلسة التسميع الحالية
 let busy = false;
 let finishing = false; // يمنع بدء جلسة جديدة أثناء تحرير المايك أو الانتقال للسورة التالية
 
+// وضع التوافق للجوالات الضعيفة: بنشيل كل حمل إضافي فوق النموذج الأساسي، وكشف أخطاء الحفظ بيضل متل ما هو.
+//  - بدون نموذج التحقق التاني (فحص التشكيل والتجويد)
+//  - بدون مراقب السورة (جلسة تانية بتشغّل النموذج مرة تانية على نفس الصوت)
+//  - التتبّع وفحص الأخطاء كل 320ms (وتيرة خرج النموذج) بدل كل 40ms
+const compatOn = () => store.get("compat") === "1";
+const compatPolicy = () => (compatOn() ? { evidenceMs: 320 } : {});
+
 function loadEngine() {
   if (engine) return engine;
   // تحميل ONNX عند أول حاجة للمحرك فقط. التخزين الافتراضي للـ SDK يحتفظ بالنموذج بين مرات التشغيل.
@@ -910,7 +917,7 @@ function loadEngine() {
       wasmPaths: new URL("v3/runtime/ort/", location.href).href,
       tier: __TIER__,
       threads,
-      ...(store.get("compat") === "1" ? { providers: ["wasm"] } : {}),
+      ...(compatOn() ? { wordVerifier: false } : {}),
       telemetry: false,
       signal: controller.signal,
     });
@@ -1023,7 +1030,7 @@ async function startFind() {
     f.prepared = prepareMicrophone(); // استدعاء مباشر من ضغطة المستخدم لطلب الإذن بشكل صحيح
     const tilawa = await loadEngine();
     if (finder !== f) return;
-    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.5 }));
+    const session = (f.session = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.5, ...compatPolicy() }));
     const go = (s) => {
       if (finder !== f) return;
       const idx = firstOfSurah[s.surah] + s.ayah - 1;
@@ -1140,7 +1147,7 @@ const PRON = {
 };
 // التشكيل شغّال دائماً، والتجويد خيار للمستخدم (والإدارة فيها توقف التنين مؤقتاً)
 const tajweedOn = () => (store.get("tajweed") || (store.get("tash") === "full" ? "on" : "off")) === "on";
-const tashMode = () => (flags.off("tashkeel") ? "off" : tajweedOn() ? "full" : "vowels");
+const tashMode = () => (compatOn() || flags.off("tashkeel") ? "off" : tajweedOn() ? "full" : "vowels");
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // عتبات متحفّظة: ما منعلن خطأ تشكيل أو تجويد إلا لما المحرك يكون واثق. ما بتأثر على السرعة.
@@ -1156,7 +1163,7 @@ const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { 
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
-  const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c };
+  const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c, ...compatPolicy() };
   const m = tashMode();
   if (m !== "off" && hasVerifier(tilawa)) {
     p.pronunciation = { classes: m === "full" ? [...PRON.letters, "ghunna", "qalqalah", "tafkheem"] : PRON.letters, ...TASH_LVL[tashLevel()] };
@@ -1257,7 +1264,7 @@ function markSkipped(me, from, to, mistakes) {
 
 // مراقب تاني بيسمع نفس الصوت على كل المصحف: إذا القارئ انتقل لسورة تانية بيزمّر زمرة خاصة
 function watchSurah(tilawa, me, seg) {
-  if (flags.off("surahWatch")) return;
+  if (compatOn() || flags.off("surahWatch")) return;
   try {
     const watch = tilawa.startFreeRecitation({ confirm: { after: "delay", ms: 1500 }, minConfidence: 0.65 });
     let other = 0, count = 0;
