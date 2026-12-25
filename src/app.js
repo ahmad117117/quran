@@ -1276,11 +1276,28 @@ function watchSurah(tilawa, me, seg) {
       jumpEffect();
       setStatus(`${t("wrongReading").split(":")[0]}: ${t("surahWord")} ${sname(w.surah)}`);
     });
-    // المراقب نموذج تاني بيضاعف الحمل، وهو أصلاً ما بيزمّر إلا إذا القارئ واقف عن التقدّم 3 ثواني.
-    // فما منغذّيه طول ما القراءة ماشية صح، ومنشغّله أول ما توقف 1.5 ثانية.
+    // المراقب نموذج تاني بيضاعف الحمل، وهو ما بيزمّر إلا إذا القارئ واقف عن التقدّم.
+    // فطول ما القراءة ماشية منحتفظ بآخر 3 ثواني صوت بس، وأول ما توقف 1.5 ثانية منعطيه ياهم ومنشغّله،
+    // فبيعرف وين صار القارئ بنفس سرعة ما لو كان شغّال طول الوقت.
+    const recent = [];
+    let recentLen = 0;
+    const feed = (pcm) => { watch.pushAudio(pcm, 16000).catch(() => {}); };
     const off = me.session.onAudio((audio) => {
-      if (performance.now() - (me.lastProgress || 0) < 1500) return;
-      watch.pushAudio(audio.slice(), 16000).catch(() => {});
+      if (performance.now() - (me.lastProgress || 0) < 1500) {
+        recent.push(audio.slice());
+        recentLen += audio.length;
+        while (recent.length && recentLen - recent[0].length >= 3 * 16000) recentLen -= recent.shift().length;
+        return;
+      }
+      if (recentLen) {
+        const past = new Float32Array(recentLen);
+        let at = 0;
+        for (const part of recent) { past.set(part, at); at += part.length; }
+        recent.length = 0;
+        recentLen = 0;
+        feed(past);
+      }
+      feed(audio.slice());
     });
     me.session.onEnded(() => { off(); watch.dispose(); });
   } catch (err) { console.warn("[watch] surah watcher unavailable", err); }
