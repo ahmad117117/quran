@@ -190,8 +190,11 @@ button.link { border:0; background:transparent; color:var(--accent); padding:6px
 .rpill:has(.rsel:disabled) { opacity:.55; }
 .rpill:active { transform:scale(.98); }
 /* تلوين الآيات المختارة: رقم آية البداية أخضر ورقم آية النهاية برتقالي */
-.num.rfrom { outline:3px solid #1f9d62; outline-offset:1px; }
-.num.rto { outline:3px solid #e0912b; outline-offset:1px; }
+/* بداية ونهاية المقطع: حلقة صغيرة على قد رقم الآية (outline كان ياخد ارتفاع السطر كله) */
+.num.rfrom, .num.rto { position:relative; --ring:#1f9d62; }
+.num.rto { --ring:#e0912b; }
+.num.rfrom::after, .num.rto::after { content:""; position:absolute; inset-inline:-2px; top:calc(50% + .42em); height:1.25em; transform:translateY(-50%);
+  border:1.5px solid var(--ring); border-radius:999px; background:color-mix(in srgb, var(--ring) 14%, transparent); pointer-events:none; }
 #markBtn { flex:none; padding:10px 12px; }
 #markBtn.on { background:var(--gold); border-color:var(--gold); color:#fff; }
 #markBtn.on svg { fill:currentColor; }

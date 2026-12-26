@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
-import { isBehind, isCoherent, gate } from "../src/follow.js";
+import { isBehind, isCoherent, gate, skippedWords } from "../src/follow.js";
 
 const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v3.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
@@ -44,4 +44,12 @@ test("قرارات الرجوع", () => {
   assert.ok(isCoherent(at(2, 3), at(3, 1)));
   assert.equal(gate(6001, 4005, 2001), "drop");
   assert.equal(gate(6001, 4005, 4005), "hold");
+});
+
+test("السبر: النطّ بيرجّع الكلمات المنطوطة، والتقدّم العادي لا", () => {
+  assert.deepEqual(skippedWords(3, 4), []);
+  assert.deepEqual(skippedWords(3, 8), []);
+  assert.deepEqual(skippedWords(3, 10), [4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(skippedWords(-1, 2), []);
+  assert.deepEqual(skippedWords(10, 2), []);
 });

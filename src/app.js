@@ -1,4 +1,4 @@
-import { isBehind, isCoherent, gate } from "./follow.js";
+import { isBehind, isCoherent, gate, skippedWords } from "./follow.js";
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { createMap } from "./hmap.js";
@@ -133,7 +133,7 @@ const STR = {
     sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
     sabrQLenHint: (k) => ({ short: "تُكمل بعد الشيخ نحو ٦ إلى ٨ أسطر.", mid: "تُكمل بعد الشيخ نحو ثلاثة أرباع الصفحة إلى صفحة.", long: "تُكمل بعد الشيخ نحو صفحة ونصف إلى صفحتين." }[k]),
     sabrPrepMic: "جارٍ تجهيز الميكروفون…", sabrVQ: "استمع إلى الشيخ ثم أكمل التلاوة",
-    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVEnded: "انتهى السؤال",
+    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVSkip: "⚠️ خطأ: تجاوزتَ كلمات. ارجع إلى موضع وقوفك", sabrVEnded: "انتهى السؤال",
     sabrVMeta: (w) => `المطلوب تلاوة نحو ${num(w)} كلمة`,
     sabrReplay: "إعادة السؤال", sabrDone: "انتهيت", sabrSkip: "لا أعرف",
     sabrAudioFail: "تعذّر تشغيل الصوت. هذه الآية مكتوبة، أكمل ما بعدها:",
@@ -229,7 +229,7 @@ const STR = {
     sabrQShort: "Easy", sabrQMid: "Medium", sabrQLong: "Hard",
     sabrQLenHint: (k) => ({ short: "After the Sheikh recites, you continue about 4 to 5 lines.", mid: "After the Sheikh recites, you continue half to three quarters of a page.", long: "After the Sheikh recites, you continue a page or more (up to a page and a half)." })[k],
     sabrPrepMic: "Preparing the microphone…", sabrVQ: "The Sheikh recites, you continue",
-    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", sabrVEnded: "Question finished",
+    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", sabrVSkip: "⚠️ Mistake: you skipped words. Go back to where you were", sabrVEnded: "Question finished",
     sabrVMeta: (w) => `You need to recite about ${num(w)} words`,
     sabrReplay: "🔁 Replay", sabrDone: "✅ Done", sabrSkip: "I don't know",
     sabrAudioFail: "Couldn't play the Sheikh's audio. Here is the ayah in text; continue after it:",
@@ -695,8 +695,8 @@ function renderReader() {
     const end = document.createElement("span");
     end.className = "num";
     end.dataset.x = i;
-    end.textContent = `﴿${v.a.toLocaleString("ar-EG", { useGrouping: false })}﴾ `;
-    box.append(end);
+    end.textContent = `﴿${v.a.toLocaleString("ar-EG", { useGrouping: false })}﴾`;
+    box.append(end, " ");
   }
   fillRange(from, to);
   setStatus(t("idle"));
@@ -1160,6 +1160,9 @@ const tashMode = () => (compatOn() || flags.off("tashkeel") ? "off" : tajweedOn(
 const TASH = {
   slipNeed: 6,             // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
   minConf: 0.85,           // الافتراضي 0.75
+  agreeShare: 0.6,         // الافتراضي 0.5: الفحصين لازم يتفقوا أكتر قبل ما نعلن خطأ
+  gemProbBelow: 0.18,      // الشدة، الافتراضي 0.25: ما منقول "الشدة ناقصة" إلا لما تكون ناقصة بوضوح
+  gemRatioBelow: 0.78,     // الافتراضي 0.85
   articulatoryBelow: 0.08, // غنة/قلقلة/تفخيم، الافتراضي 0.2: الأقل = أخطاء أقل
   // المد القصير بينحسب بس إذا قصير بوضوح، والعارض للسكون (5) جائز قصره فما منحكم عليه
   maddShortByClass: { 3: 1.6, 4: 2.5, 5: 0, 7: 1.6 },
@@ -1247,6 +1250,7 @@ function markTash(me, id, cls, el, detail = "") {
   (me.tash ??= new Map()).set(id, el);
 }
 const PRON_CLASSES = new Set(["short_vowel", "long_vowel", "vowel_length", "missing_shadda", "madd_natural", "tafkheem", "ghunna", "qalqalah"]);
+const isOmission = (c) => c === "skipped_passage" || c === "omitted_word";
 const isPron = (c) => !!c && (PRON_CLASSES.has(c) || c.startsWith("consonant_"));
 const TASH_LABEL = { short_vowel: "tashShort", long_vowel: "tashLong", vowel_length: "tashLong", missing_shadda: "tashShadda", madd_natural: "tashMadd", ghunna: "tashGhunna", qalqalah: "tashQalqala", tafkheem: "tashTafkheem" };
 // ترتيب الكلمة داخل المصحف (للمقارنة بين المواقع)
@@ -1438,7 +1442,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       });
       const at = me.words.indexOf(el);
       if (at >= 0) {
-        for (let i = me.shownTo ?? 0; i <= at; i++) me.words[i].classList.add("shown");
+        // الحالية بتضل مخفية: المحرك ممكن يسبق القارئ، فلو كشفناها بيعرف أول الآية الجاية قبل ما يقولها
+        for (let i = me.shownTo ?? 0; i < at; i++) me.words[i].classList.add("shown");
         me.shownTo = Math.max(me.shownTo ?? 0, at);
       }
       const r = el.getBoundingClientRect();
@@ -1530,6 +1535,7 @@ async function finish(me = run, completed = false) {
   // اقفل بدء جلسة ثانية طوال تحرير المايك أو الانتقال بين السور.
   finishing = true;
   run = null;
+  if (me.reached) wordEl(me.reached)?.classList.add("shown");   // المايك رح يسكّر: منكشف آخر كلمة وصلها
   const ayat = recitedAyat();   // قبل ما تتغيّر الصفحة
   clearTimeout(me.timer);
   $("mic").classList.add("on");
@@ -2569,7 +2575,7 @@ async function sabrAsk() {
   review.close();
   await sabrStopRun();
   if (sabr.phase !== "quiz" || sabr.qs[sabr.i] !== q) return;
-  const r = (sabrRun = { q, dead: false, fin: false, mist: new Map(), tash: new Map(), heard: {}, reached: -1, cand: null, session: null, mic: null, idle: null, endT: null, lock: null, abortAudio: null });
+  const r = (sabrRun = { q, skipped: new Set(), note: "", dead: false, fin: false, mist: new Map(), tash: new Map(), heard: {}, reached: -1, cand: null, session: null, mic: null, idle: null, endT: null, lock: null, abortAudio: null });
   q.showText = "";
   sabr.sub = "prompt";
   sabrShowQ();
@@ -2629,6 +2635,17 @@ function sabrEvent(r, e) {
       if (r.cand.n < 3) return;
     }
     r.cand = null;
+    const gap = skippedWords(r.reached, idx);
+    if (gap.length) {   // نطّ: زمّارة وخطأ واحد، والكلمات المنطوطة بتضل مخفية
+      for (const j of gap) r.skipped.add(j);
+      for (const [id, m] of r.mist) if (isOmission(m.cls) && r.skipped.has(m.idx)) r.mist.delete(id);
+      r.mist.set(`skip:${gap[0]}`, { idx: gap[0], cls: "skipped_passage" });
+      r.note = t("sabrVSkip");
+      alarm("wrong");
+    } else {
+      if (idx < r.reached) for (let j = idx - 3; j <= idx; j++) r.skipped.delete(j);   // رجع وقرا اللي نطّه
+      r.note = "";
+    }
     if (idx > r.reached) { r.reached = idx; sabrArmIdle(r, 20000); }
     if (idx >= q.total - 1 && !r.endT) r.endT = setTimeout(() => sabrFinishQ(r, "complete"), 1800);   // نستنى آخر قرارات المحرك
     sabrLive(r);
@@ -2637,6 +2654,7 @@ function sabrEvent(r, e) {
     if (idx < 0) return;
     if (forgiven(e, q.flat[idx].t)) e = { ...e, state: "resolved" };
     if (isPron(e.errorClass)) { if (e.state === "confirmed") { if (!r.tash.has(e.id)) alarm("tash"); r.tash.set(e.id, { idx }); sabrShowQ(); } return; }   // زمرة مستقلة عن أخطاء الحفظ
+    if (isOmission(e.errorClass) && r.skipped.has(idx)) return;   // محسوب ضمن النطّة
     if (e.state === "confirmed" || (e.state === "suspected" && e.due)) { if (!r.mist.has(e.id)) alarm(); r.mist.set(e.id, { idx, cls: e.errorClass }); }
     else if (e.state === "resolved" || e.state === "uncertain") r.mist.delete(e.id);
     sabrLive(r);
@@ -2655,6 +2673,7 @@ async function sabrFinishQ(r, how) {
   q.reachedWords = how === "complete" ? q.total : Math.max(0, r.reached + 1);
   q.mist = [...r.mist.values()];
   q.tash = [...r.tash.values()];
+  q.skipped = [...r.skipped];
   q.heard = r.heard;
   q.complete = q.reachedWords / q.total;
   wird.add(q.offs.flatMap((off, k) => (off + ayahs[q.from + k].words.length <= q.reachedWords ? [q.from + k] : [])));
@@ -2675,7 +2694,11 @@ function sabrPage(q, r) {
   if (!box) { box = document.createElement("div"); box.id = "sabrPageBox"; box.dir = "rtl"; $("sabrVText").after(box); }
   const done = sabr.sub === "fb", heard = r ? r.heard : q.heard || {};
   const reached = r ? r.reached : q.reachedWords - 1;
-  const bad = new Set((r ? [...r.mist.values()] : q.mist).map((m) => m.idx));
+  const mist = r ? [...r.mist.values()] : q.mist;
+  const skipped = r ? r.skipped : new Set(q.skipped);
+  const bad = new Set(mist.map((m) => m.idx));
+  const missed = new Set(mist.filter((m) => isOmission(m.cls)).map((m) => m.idx));
+  if (done) for (const j of skipped) bad.add(j);
   const tash = new Set((r ? [...r.tash.values()] : q.tash || []).map((m) => m.idx));
   const first = q.prompt[0], end = q.from + q.offs.length;   // [q.from, end) آيات الجواب
   let a = first, b = end;
@@ -2686,7 +2709,8 @@ function sabrPage(q, r) {
       let cls = "hid";
       const j = i >= q.from && i < end ? q.offs[i - q.from] + k : -1;
       if (q.prompt.includes(i)) cls = k < Math.ceil((heard[i] || 0) * ayahs[i].words.length) ? "" : "hid";
-      else if (j >= 0) cls = bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j <= reached ? "" : "hid";
+      else if (j >= 0) cls = !done && (j > reached || skipped.has(j) || missed.has(j)) ? "hid"
+        : bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j < reached ? "" : "hid";
       html += `<span class="${cls}"${cls === "err" || cls === "tash" ? ` data-ay="${i}" data-w="${k + 1}" role="button"` : ""}>${w}</span> `;
     });
     html += `<small>﴿${num(ayahs[i].a)}﴾</small> `;
@@ -2866,7 +2890,7 @@ function sabrShowVoice(q, n) {
   const orb = $("sabrOrb");
   orb.className = `sabr-orb${sub === "listen" ? " mic" : sub === "err" ? " bad" : ""}`;
   icon(orb, sub === "listen" || sub === "load" ? "mic" : sub === "fb" ? "check" : sub === "err" ? "info" : "speaker");
-  $("sabrVState").textContent = sub === "err" ? q.errMsg || "" : t({ prompt: "sabrVPrompt", load: "sabrVLoad", listen: "sabrVListen", fb: "sabrVEnded" }[sub] || "sabrVPrompt");
+  $("sabrVState").textContent = sub === "err" ? q.errMsg || "" : sub === "listen" && r?.note ? r.note : t({ prompt: "sabrVPrompt", load: "sabrVLoad", listen: "sabrVListen", fb: "sabrVEnded" }[sub] || "sabrVPrompt");
   $("sabrVText").hidden = !q.showText || sub === "fb";
   $("sabrVText").textContent = q.showText ? `${t("sabrAudioFail")}\n${q.showText}` : "";
   $("sabrVMeta").textContent = sub === "fb" || sub === "err" ? "" : t("sabrVMeta", q.total);

@@ -8,3 +8,10 @@ export const isCoherent = (c, w) => !!c && c.surah === w.surah &&
 // المحرك ممكن يعلّم كلمات لسا ما وصلها القارئ (خصوصاً وقت الإعادة). ما منعلن خطأ قبل ما يعدّي القارئ الكلمة:
 // now = اعرضه، hold = استنى ليوصلها، drop = القارئ عم يعيد، فالحكم على كلمة قدّامه مو صحيح.
 export const gate = (pos, far, reached) => (pos <= far ? "now" : reached < far ? "drop" : "hold");
+
+// السبر: الكلمات اللي نطّها القارئ بين آخر موضع (reached، و-1 قبل البداية) والموضع الجديد idx.
+// لحد ٤ كلمات منعتبرها تأخّر من المحرك مو نطّ (والنطّ الصغير بيمسكه فاحص الأخطاء).
+export function skippedWords(reached, idx) {
+  const n = idx - reached - 1;
+  return n > 4 ? Array.from({ length: n }, (_, k) => reached + 1 + k) : [];
+}
