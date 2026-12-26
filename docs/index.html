@@ -3,7 +3,7 @@
 <head><script>(function(){try{var t=new URL("__SITE_URL__");if(t.hostname!==location.hostname&&/\.github\.io$/i.test(location.hostname))location.replace(t.origin+location.pathname+location.search+location.hash)}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>رتّل مع الآغا | تطبيق تسميع القرآن الكريم بدون نت</title>
+<title>رتّل مع الآغا | تطبيق تسميع القرآن الكريم مع التجويد بدون نت</title>
 <meta name="description" content="رتّل مع الآغا تطبيق لتسميع القرآن الكريم بالمايك دون إنترنت بعد تثبيت التطبيق، ومراجعة الحفظ كلمة بكلمة والتنبيه إلى مواضع الخطأ. كما يمكنك تنزيل التلاوات للاستماع دون اتصال.">
 <meta name="keywords" content="رتّل مع الآغا, رتل مع الاغا, تسميع القرآن الكريم, تطبيق تسميع القرآن, مراجعة التلاوة, تصحيح التلاوة, مراجعة حفظ القرآن">
 <meta name="robots" content="index, follow">
@@ -62,6 +62,10 @@ h1 { font:700 clamp(30px, 4.6vw, 50px)/1.45 var(--head); margin:0 0 18px; text-w
 .mushaf .cap { display:flex; justify-content:space-between; color:var(--paper-mute); font-size:14px; border-bottom:1px solid #d2a94f66; padding-bottom:8px; margin-bottom:6px; }
 .verse { font-family:"Quran",serif; font-size:clamp(25px, 3.6vw, 33px); line-height:2.35; text-align:center; margin:10px 0 6px; min-height:7.2em; }
 .verse .w { display:inline-block; line-height:1.55; border-radius:8px; padding:0 4px; transition:background-color .2s, color .2s; }
+.verse .sp { display:inline-block; line-height:1.55; white-space:pre; padding-block:3px 9px; }
+.verse .w { padding-block:3px 9px !important; }
+.verse .heard + .sp:has(+ .heard, + .cur) { background:#34d88626; }
+.verse .heard, .verse .cur { border-radius:0; }
 .verse .heard { background:#34d88626; }
 .verse .cur { background:#34d88660; }
 .verse .bad { background:#e5483b2e; color:var(--alarm); box-shadow:inset 0 -2px 0 var(--alarm); animation:buzz .35s 2; }
@@ -247,7 +251,7 @@ const T = {
     faq3h: "هل يمكن الاستماع إلى التلاوات دون إنترنت؟", faq3p: "نزّل السور التي تريدها مسبقاً للاستماع إلى تلاوات القراء دون اتصال.",
     faq4h: "هل يسمع التطبيق تسميع القرآن دون إنترنت؟", faq4p: "نعم، يمكنك التسميع بالمايك دون إنترنت بعد تثبيت التطبيق على جهازك؛ لا تحتاج إلى اتصال بالشبكة لتشغيل محرك التسميع.",
 
-    f1t: "تسميع القرآن بالمايك دون نت", f1d: "سمّع القرآن بصوتك دون إنترنت بعد تثبيت التطبيق؛ يتابع محرك التسميع القراءة وينبّهك إلى مواضع المراجعة.",
+    f1t: "تسميع القرآن مع التجويد بدون نت", f1d: "سمّع القرآن بصوتك دون إنترنت بعد تثبيت التطبيق؛ يتابع محرك التسميع القراءة وينبّهك إلى أخطاء الحفظ والمد والغنة والقلقلة والتفخيم، للتدريب وليس بديلاً عن المعلّم.",
     f2t: "من آية لآية", f2d: "حدّد البداية والنهاية، واسمع أو سمّع المقطع اللي بدك ياه بس.",
     f3t: "اثنا عشر قارئ", f3d: "العفاسي، الحصري، المنشاوي، عبد الباسط، السديس، الشريم، وغيرهم.",
     f4t: "تنزيل للاستماع بدون نت", f4d: "نزّل السور اللي بدك ياها واسمعها بدون إنترنت.",
@@ -283,7 +287,7 @@ const T = {
     faq3h: "Can I listen to recitations offline?", faq3p: "Download the surahs you want in advance to listen without an internet connection.",
     faq4h: "Can the app listen to my Quran recitation offline?", faq4p: "Yes. Microphone-based recitation checking works offline after the app is installed on your device.",
 
-    f1t: "Offline Quran recitation by microphone", f1d: "Recite to the app offline after installation; the recitation engine follows your reading and points out places to review.",
+    f1t: "Offline recitation with tajweed checks", f1d: "Recite to the app offline after installation; the engine follows your reading and flags memorization, madd, ghunna, qalqalah and tafkheem, as a training aid.",
     f2t: "From ayah to ayah", f2d: "Pick a start and an end, then listen to or recite just that passage.",
     f3t: "Twelve reciters", f3d: "Alafasy, Al-Husary, Al-Minshawi, Abdul Basit, As-Sudais, Ash-Shuraim and more.",
     f4t: "Download for offline listening", f4d: "Download the surahs you want and listen without internet.",
@@ -343,7 +347,7 @@ function applyLang() {
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   $("lang").textContent = t("lang");
-  document.title = lang === "ar" ? "رتّل مع الآغا | تطبيق تسميع القرآن الكريم بدون نت" : "Rattil Al-Agha | Quran Recitation Practice";
+  document.title = lang === "ar" ? "رتّل مع الآغا | تطبيق تسميع القرآن الكريم مع التجويد بدون نت" : "Rattil Al-Agha | Quran Recitation Practice";
   paintDownloads();
   demo.paintStatus();
 }
@@ -358,7 +362,9 @@ const demo = (() => {
       const s = document.createElement("span");
       s.className = "w"; s.textContent = w;
       words.push({ el: s, key: `${a}:${j + 1}`, last: j === ws.length - 1 });
-      box.append(s, " ");
+      const sp = document.createElement("span");
+      sp.className = "sp"; sp.textContent = " ";
+      box.append(s, sp);
     });
     const n = document.createElement("span");
     n.className = "n"; n.textContent = `﴿${a.toLocaleString("ar-EG", { useGrouping: false })}﴾ `;

@@ -10,7 +10,7 @@ export function wordUrl(s, a, w) {
   return `${WBW}/${p3(s)}_${p3(a)}_${p3(m && w > m ? w - 1 : w)}.mp3`;
 }
 
-export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen, onReport, prefetch, applySpeed }) {
+export function createReview({ ayahs, ayahSources, label, num, reciterName, onOpen, onReport, prefetch, applySpeed, myClip }) {
   const au = new Audio();
   let token = 0;      // أي تشغيل جديد أو إيقاف بيلغي اللي قبله
   let abort = null;
@@ -25,11 +25,12 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
   // يشغّل أول مصدر بيشتغل. true = خلص للآخر، false = فشل أو انلغى
   function playFirst(sources, my) {
     return new Promise((resolve) => {
-      let k = 0, done = false;
+      let k = 0, done = false, wd;
       const end = (ok) => {
         if (done) return;
         done = true;
-        au.onended = au.onerror = null;
+        clearTimeout(wd);
+        au.onended = au.onerror = au.onplaying = null;
         if (abort === cancel) abort = null;
         resolve(ok);
       };
@@ -41,6 +42,9 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
         au.onended = () => end(true);
         au.onerror = () => { if (k === id + 1) next(); };
         au.src = sources[k++];
+        clearTimeout(wd);
+        wd = setTimeout(next, 6000);   // مصدر معلّق: منجرّب اللي بعده
+        au.onplaying = () => clearTimeout(wd);
         applySpeed(au);
         au.play()?.catch?.(() => { if (k === id + 1) next(); });
       };
@@ -67,7 +71,6 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
   }
   // كلمة ثم آيتها
   async function playItem(it, my) {
-    prefetch(it.i);   // الآية بتتحمّل والكلمة عم تنسمع
     for (const w of it.words.slice(0, 5)) { await playWord(it.i, w.w, my); if (my !== token) return; }
     await playAyah(it.i, my);
   }
@@ -117,6 +120,13 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
         b.textContent = res === true ? "وصلنا، شكراً" : res === false ? "محفوظ وبينبعت بعدين" : "سجّل الدخول لترسل";
       };
       row.append(t, b);
+      const url = myClip(it.i, w.w);
+      if (url) {
+        const me = document.createElement("button");
+        me.type = "button"; me.textContent = "🎙️ راجع كلامي";
+        me.onclick = () => { stop(); void playFirst([url()], token); };
+        row.append(me);
+      }
       return row;
     }));
     box.querySelector(".rv-prev").disabled = at === 0;
@@ -176,7 +186,6 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
   async function hear(i, w) {
     stop();
     const my = token;
-    prefetch(i);
     await playWord(i, w, my);
     if (my === token) await playAyah(i, my);
   }

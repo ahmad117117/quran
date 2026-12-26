@@ -688,7 +688,9 @@ function renderReader() {
         setStatus(`🔊 «${el.textContent.trim()}» ثم الآية`);
         void review.hear(i, j + 1);
       };
-      box.append(el, " ");
+      const sp = document.createElement("span");
+      sp.className = "sp"; sp.textContent = " ";
+      box.append(el, sp);
     });
     const end = document.createElement("span");
     end.className = "num";
@@ -1156,17 +1158,52 @@ const TASH = {
   minConf: 0.85,           // الافتراضي 0.75
   articulatoryBelow: 0.08, // غنة/قلقلة/تفخيم، الافتراضي 0.2: الأقل = أخطاء أقل
   // المد القصير بينحسب بس إذا قصير بوضوح، والعارض للسكون (5) جائز قصره فما منحكم عليه
-  maddShortByClass: { 3: 1.35, 4: 2, 5: 0, 7: 1.35 },
+  maddShortByClass: { 3: 1.6, 4: 2.5, 5: 0, 7: 1.6 },
 };
 // حدّة الكشف: "عادي" هي العتبات المتحفّظة فوق (الافتراضي)، "حاد" بيلقط أكثر، "هادي" بيحكم بس لما يكون متأكد
 const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { ...TASH, slipNeed: 7.5 } };
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
+// حروف صعبة على القارئ (لثغة مثلاً): ما منحاسبه عليها
+const HARD = { "ر": "رغويلء", "س": "سثشص", "ص": "صسث", "ذ": "ذدزظ", "ث": "ثسفت", "ق": "قكءغ", "غ": "غرخ", "ظ": "ظزذض", "ض": "ضدظ" };
+const hardSet = () => new Set([...(store.get("hard") || "")].filter((c) => HARD[c]));
+function forgiven(e, word = "") {
+  const hard = hardSet();
+  if (e.errorClass === "tafkheem" && hard.has("ر") && word.includes("ر")) return true;
+  const want = e.expected?.replaceAll("|", ""), got = e.observed?.replaceAll("|", "");
+  if (!want || !got || ![...want].some((c) => hard.has(c))) return false;
+  const re = want.replace(/(.)\1*/gu, (run, c) => (hard.has(c) ? `[${HARD[c]}]*` : run.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  return new RegExp(`^${re}$`, "u").test(got);
+}
+// خيارات الفحص اللي بيقدر المستخدم يشيلها
+const TASH_OPTS = [
+  ["harakat", "الحركات والشدة", "Vowels & shadda"],
+  ["maddLetter", "حروف المد", "Long vowels"],
+  ["muttasil", "المد المتصل", "Muttasil madd"],
+  ["lazim", "المد اللازم", "Lazim madd"],
+  ["aarid", "المد العارض للسكون", "Aarid madd"],
+  ["letters", "الحروف المتشابهة", "Similar letters"],
+  ["ghunna", "الغنة", "Ghunna", true],
+  ["qalqalah", "القلقلة", "Qalqalah", true],
+  ["tafkheem", "التفخيم والترقيق", "Tafkheem", true],
+];
+const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid"]); } catch { return new Set(["aarid"]); } };
+function pronPolicy(full) {
+  const off = tashSkip(), level = TASH_LVL[tashLevel()];
+  const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat"
+    : c === "long_vowel" || c === "vowel_length" ? "maddLetter" : c;
+  const classes = [...PRON.letters, ...(full ? ["ghunna", "qalqalah", "tafkheem"] : [])].filter((c) => !off.has(group(c)));
+  const by = { ...level.maddShortByClass };
+  if (off.has("muttasil")) by[3] = by[7] = null;
+  if (off.has("lazim")) by[4] = null;
+  if (off.has("aarid")) by[5] = null; else delete by[5];
+  return { ...level, classes, maddShortByClass: by };
+}
 const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c, ...compatPolicy() };
   const m = tashMode();
   if (m !== "off" && hasVerifier(tilawa)) {
-    p.pronunciation = { classes: m === "full" ? [...PRON.letters, "ghunna", "qalqalah", "tafkheem"] : PRON.letters, ...TASH_LVL[tashLevel()] };
+    p.pronunciation = pronPolicy(m === "full");
   }
   return p;
 };
@@ -1319,10 +1356,21 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
   const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
+  if (!mistakes.size) clips.clear();
+  const rec = { parts: [], len: 0 };
+  const offRec = session.onAudio((a) => {
+    if (rec.len > 10 * 60 * 16000) return;   // حد 10 دقايق
+    rec.parts.push(Int16Array.from(a, (x) => Math.max(-1, Math.min(1, x)) * 32767));
+    rec.len += a.length;
+  });
+  session.onEnded?.(() => offRec());
   const held = new Map();   // أخطاء على كلمات لسا ما وصلها القارئ
   const onEvent = (e) => {
+    if (e.type === "checker" && forgiven(e, wordEl(e.location)?.textContent)) e = { ...e, state: "resolved" };
     if (e.type === "checker" && inSeg(e.location, seg, fromAyah)) {
       held.delete(e.id);
+      const k = wordEl(e.location)?.dataset.k;
+      if (k && e.state !== "resolved" && clips.get(k)?.rec !== rec) clips.set(k, { rec, at: rec.len });
       if (e.state !== "resolved" && e.state !== "uncertain") {
         const g = gate(wordPos(e.location), me.far ? wordPos(me.far) : 0, me.reached ? wordPos(me.reached) : 0);
         if (g === "hold") held.set(e.id, e);
@@ -1733,11 +1781,35 @@ function setReciter(id) {
 async function ayahSources(i) {   // مصادر صوت الآية للقارئ المختار: المحمّل أولاً ثم النت
   const rec = currentReciter();
   let blob = null;
-  try { blob = await ayahBlob(rec, i + 1); } catch {}
+  blob = await dbGet(`${rec}:${i + 1}`);   // المنزّل فقط، وإلا بث مباشر
   const local = blob ? URL.createObjectURL(blob) : null;
   return { urls: [...(local ? [local] : []), ...bitratesFor(rec).map((br) => urlOf(rec, i + 1, br))], free: () => { if (local) URL.revokeObjectURL(local); } };
 }
+// صوت القارئ نفسه: بالذاكرة بس، ما بينحفظ ولا بينبعت
+const clips = new Map();   // "سورة:آية:كلمة" → { rec, at }
+let clipUrl = "";
+function myClip(i, w) {
+  const c = clips.get(`${ayahs[i].s}:${ayahs[i].a}:${w}`);
+  if (!c) return null;
+  return () => {
+    const from = Math.max(0, c.at - 7 * 16000), to = Math.min(c.rec.len, c.at + 16000);
+    const v = new DataView(new ArrayBuffer(44 + (to - from) * 2));
+    const str = (o, s) => [...s].forEach((ch, j) => v.setUint8(o + j, ch.charCodeAt(0)));
+    str(0, "RIFF"); v.setUint32(4, v.byteLength - 8, true); str(8, "WAVEfmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, (to - from) * 2, true);
+    let pos = 0;
+    for (const part of c.rec.parts) {
+      for (let j = Math.max(0, from - pos); j < Math.min(part.length, to - pos); j++) v.setInt16(44 + (pos + j - from) * 2, part[j], true);
+      pos += part.length;
+    }
+    URL.revokeObjectURL(clipUrl);
+    return (clipUrl = URL.createObjectURL(new Blob([v], { type: "audio/wav" })));
+  };
+}
 const review = createReview({
+  myClip,
   ayahs, ayahSources, num, label: (x) => sname(x),
   prefetch: (i) => prefetchAyah(currentReciter(), i + 1), applySpeed,
   reciterName: () => reciterName(RECITERS.find((r) => r[0] === currentReciter())),
@@ -1845,6 +1917,7 @@ async function playOne(i, me) {
   markPlaying(ayahs[i]);
   const rec = currentReciter();
   if (i < rng.to) prefetchAyah(rec, i + 2);
+  if (i + 1 < rng.to) prefetchAyah(rec, i + 3);
   let blob = null;
   try { blob = await ayahBlob(rec, i + 1); } catch {}
   if (playing !== me) return false;
@@ -2111,6 +2184,33 @@ const seg = (el, opts, cur, set) =>
     return b;
   }));
 function buildSegs() {
+  const hard = hardSet();
+  $("hardOpts").replaceChildren(...Object.keys(HARD).map((c) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = c; b.setAttribute("aria-pressed", String(hard.has(c)));
+    b.style.cssText = `min-width:44px;padding:8px;margin:3px;border-radius:12px;font-size:20px;${hard.has(c) ? "background:var(--accent);color:#fff" : ""}`;
+    b.onclick = () => {
+      if (hard.has(c)) hard.delete(c); else hard.add(c);
+      store.set("hard", [...hard].join(""));
+      buildSegs();
+      setStatus(run ? t("sensNext") : t("sensSaved"));
+    };
+    return b;
+  }));
+  const off = tashSkip();
+  $("tashOpts").replaceChildren(...TASH_OPTS.filter((o) => !o[3] || tajweedOn()).map(([id, ar, en]) => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.checked = !off.has(id);
+    c.onchange = () => {
+      const now = tashSkip();
+      if (c.checked) now.delete(id); else now.add(id);
+      store.set("tashskip", JSON.stringify([...now]));
+      setStatus(run ? t("sensNext") : t("sensSaved"));
+    };
+    l.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 0";
+    l.append(c, lang === "ar" ? ar : en);
+    return l;
+  }));
   seg($("segTajweed"), [["off", lang === "ar" ? "مطفي" : "Off"], ["on", lang === "ar" ? "شغّال" : "On"]], tajweedOn() ? "on" : "off", (v) => {
     store.set("tajweed", v);
     buildSegs();
