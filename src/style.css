@@ -151,7 +151,8 @@ body.menu #scrim { opacity:1; pointer-events:auto; }
 .d-user { display:flex; align-items:center; gap:12px; padding:6px 6px 16px; border-bottom:1px solid var(--line); margin-bottom:10px; }
 .d-user small { display:block; color:var(--muted); font-size:12px; }
 .avatar { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; font-size:20px; flex:none; }
-.d-items { display:flex; flex-direction:column; gap:4px; flex:1; }
+.d-items { display:flex; flex-direction:column; gap:4px; flex:1; min-height:0; overflow-y:auto; }
+.d-items button { flex-shrink:0; }
 .d-items button, .d-logout { display:flex; align-items:center; gap:12px; width:100%; text-align:start; padding:13px 12px; border:0; border-radius:14px; background:transparent; font-size:15px; }
 .d-items button.on { background:var(--accent-soft); color:var(--accent); font-weight:700; }
 .d-logout { color:var(--bad); border-top:1px solid var(--line); border-radius:0 0 14px 14px; }

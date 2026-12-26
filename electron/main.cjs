@@ -52,7 +52,14 @@ app.whenReady().then(() => {
   win.webContents.on("devtools-opened", () => win.webContents.closeDevTools());
   win.loadURL("app://quran/index.html");
   // التحديث التلقائي: بينزل بالخلفية وبيتثبّت لما يتسكّر التطبيق
-  if (app.isPackaged) require("electron-updater").autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+  if (app.isPackaged) {
+    const { autoUpdater } = require("electron-updater");
+    let timer = null;
+    const retry = () => { clearTimeout(timer); timer = setTimeout(check, 60000); };
+    const check = () => autoUpdater.checkForUpdatesAndNotify().then((r) => r?.downloadPromise?.catch(retry), retry);
+    autoUpdater.on("error", retry);
+    check();
+  }
 });
 
 app.on("window-all-closed", () => app.quit());

@@ -2426,8 +2426,7 @@ function sabrVoiceBuild(a, b, count, qlen) {
   const make = (i, minWords, target) => {
     const v = ayahs[i];
     if (i + 1 >= b || ayahs[i + 1].s !== v.s) return null;
-    // آية السؤال قصيرة جداً: الشيخ بيقرأ اللي قبلها كمان
-    const first = v.words.length < 5 && i - 1 >= a && ayahs[i - 1].s === v.s ? i - 1 : i;
+    const first = i;   // الشيخ بيقرأ آية وحدة
     // نضيف آيات لحد ما نصير أقرب ما يمكن للطول المطلوب (بدون ما نطلع من السورة أو من النطاق)
     let e = i, words = 0;
     while (e + 1 < b && ayahs[e + 1].s === v.s) {
@@ -2597,8 +2596,9 @@ function sabrEvent(r, e) {
   } else if (e.type === "checker") {
     const idx = sabrWordIdx(q, e.location);
     if (idx < 0) return;
+    if (forgiven(e, q.flat[idx].t)) e = { ...e, state: "resolved" };
     if (isPron(e.errorClass)) { if (e.state === "confirmed") { if (!r.tash.has(e.id)) alarm("tash"); r.tash.set(e.id, { idx }); sabrShowQ(); } return; }   // زمرة مستقلة عن أخطاء الحفظ
-    if (e.state === "confirmed" || (e.state === "suspected" && e.due)) r.mist.set(e.id, { idx, cls: e.errorClass });
+    if (e.state === "confirmed" || (e.state === "suspected" && e.due)) { if (!r.mist.has(e.id)) alarm(); r.mist.set(e.id, { idx, cls: e.errorClass }); }
     else if (e.state === "resolved" || e.state === "uncertain") r.mist.delete(e.id);
     sabrLive(r);
   }
@@ -2640,7 +2640,6 @@ function sabrPage(q, r) {
   const tash = new Set((r ? [...r.tash.values()] : q.tash || []).map((m) => m.idx));
   const first = q.prompt[0], end = q.from + q.offs.length;   // [q.from, end) آيات الجواب
   let a = first, b = end;
-  while (a > 0 && pageOf[a - 1] === pageOf[first]) a--;
   while (b < ayahs.length && pageOf[b] === pageOf[end - 1]) b++;
   let html = "";
   for (let i = a; i < b; i++) {
@@ -3188,6 +3187,11 @@ async function checkUpdate() {
     if (!r.ok) return;
     const m = await r.json();
     if (!(Number(m.build) > Number(__BUILD__))) return;
+    if (isDesktop) {
+      const [seenOn, since] = (store.get("updSeen") || "").split(":");
+      if (seenOn !== __BUILD__) { store.set("updSeen", `${__BUILD__}:${Date.now()}`); return; }
+      if (Date.now() - Number(since) < 3 * 864e5) return;
+    }
     const site = __SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`;
     $("update").hidden = false;
     // الشريط معلوماتي فقط؛ لا يبدأ التحديث إلا من زر "حدّث".
@@ -3290,6 +3294,7 @@ addEventListener("hashchange", () => { $("noteBox").hidden = true; });
   };
   $("settings").append(box);
   $("shareBtn").onclick = () => share(pitch, $("shareBtn").querySelector("span"));
+  $("shareTop").onclick = async () => { const out = {}; await share(pitch, out); if (out.textContent) setStatus(out.textContent); };
 })();
 
 $("support").addEventListener("click", () => { if (!run) openNote(); });   // مو أثناء التسميع

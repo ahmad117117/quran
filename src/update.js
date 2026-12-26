@@ -5,7 +5,9 @@ import { LiveUpdate } from "@capawesome/capacitor-live-update";
 export const NATIVE_LEVEL = 1;
 
 // بترجع true إذا التحديث رح يتولّى الموضوع (فما منطلّع شريط "حدّث")
-export async function liveUpdate(base, build) {
+// إذا انقطع التنزيل منرجع نحاول لحالنا (كل مرة بنستنى أكتر، لحد 5 دقايق) طول ما التطبيق فاتح
+export async function liveUpdate(base, build, fails = 0) {
+  const again = (n) => setTimeout(() => void liveUpdate(base, build, n), Math.min(30000 * Math.max(1, n), 300000));
   try {
     const r = await fetch(`${base}/ota.json`, { cache: "no-store" });
     if (!r.ok) return false;
@@ -14,12 +16,12 @@ export async function liveUpdate(base, build) {
     const bundleId = `b${m.build}`;
     const { bundleIds } = await LiveUpdate.getBundles();
     if (!bundleIds.includes(bundleId)) {
-      if (navigator.connection?.type === "cellular" || navigator.connection?.saveData) return true;   // منستنى واي فاي
+      if (navigator.connection?.type === "cellular" || navigator.connection?.saveData) return again(fails), true;   // منستنى واي فاي
       await LiveUpdate.downloadBundle({ bundleId, url: `${base}/ota.zip`, artifactType: "zip", signature: m.signature });
     }
     await LiveUpdate.setNextBundle({ bundleId });
     return true;
-  } catch { return false; }
+  } catch { again(fails + 1); return fails < 5; }
 }
 // لازم تنادى بعد ما يقلع التطبيق، وإلا بيرجع للنسخة السابقة
 export const appReady = () => { LiveUpdate.ready().catch(() => {}); };
