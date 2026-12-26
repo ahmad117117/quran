@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
-import { isBehind, isCoherent, gate, skippedWords } from "../src/follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart } from "../src/follow.js";
 
 const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v3.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
@@ -52,4 +52,12 @@ test("السبر: النطّ بيرجّع الكلمات المنطوطة، وا
   assert.deepEqual(skippedWords(3, 10), [4, 5, 6, 7, 8, 9]);
   assert.deepEqual(skippedWords(-1, 2), []);
   assert.deepEqual(skippedWords(10, 2), []);
+});
+
+test("راجع كلامي: يبلّش قبل الغلط بكم كلمة", () => {
+  const s = 16000;
+  assert.equal(clipStart([9 * s, 8 * s, 7 * s, 6 * s], 10 * s), 7 * s - 8000);
+  assert.equal(clipStart([], 10 * s), 6 * s);            // ما في توقيت
+  assert.equal(clipStart([9 * s, 8 * s, 2 * s], 60 * s), 56 * s);   // توقيت قديم (رجعة)
+  assert.equal(clipStart([], s), 0);
 });

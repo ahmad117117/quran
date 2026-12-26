@@ -15,3 +15,10 @@ export function skippedWords(reached, idx) {
   const n = idx - reached - 1;
   return n > 4 ? Array.from({ length: n }, (_, k) => reached + 1 + k) : [];
 }
+
+// "راجع كلامي": من وين يبلّش المقطع (بالعينات 16k). before = امتى وصل لكل كلمة قبل الغلط، الأقرب أولاً.
+// وصوله للكلمة الثالثة قبل الغلط = بداية الكلمتين اللي قبله. إذا ما إلها توقيت: ٤ ثواني قبل الغلط.
+export function clipStart(before, at) {
+  const t = before.slice(2).find((x) => x !== undefined && x < at);
+  return Math.max(0, t === undefined || at - t > 10 * 16000 ? at - 4 * 16000 : t - 8000);
+}

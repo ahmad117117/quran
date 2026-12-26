@@ -1,4 +1,4 @@
-import { isBehind, isCoherent, gate, skippedWords } from "./follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart } from "./follow.js";
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { createMap } from "./hmap.js";
@@ -133,7 +133,7 @@ const STR = {
     sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
     sabrQLenHint: (k) => ({ short: "تُكمل بعد الشيخ نحو ٦ إلى ٨ أسطر.", mid: "تُكمل بعد الشيخ نحو ثلاثة أرباع الصفحة إلى صفحة.", long: "تُكمل بعد الشيخ نحو صفحة ونصف إلى صفحتين." }[k]),
     sabrPrepMic: "جارٍ تجهيز الميكروفون…", sabrVQ: "استمع إلى الشيخ ثم أكمل التلاوة",
-    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", sabrVSkip: "⚠️ خطأ: تجاوزتَ كلمات. ارجع إلى موضع وقوفك", sabrVEnded: "انتهى السؤال",
+    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", peekTitle: "إظهار الكلمتين التاليتين", peekOff: "مطفي", peekOn: "شغّال", sabrVSkip: "⚠️ خطأ: تجاوزتَ كلمات. ارجع إلى موضع وقوفك", sabrVEnded: "انتهى السؤال",
     sabrVMeta: (w) => `المطلوب تلاوة نحو ${num(w)} كلمة`,
     sabrReplay: "إعادة السؤال", sabrDone: "انتهيت", sabrSkip: "لا أعرف",
     sabrAudioFail: "تعذّر تشغيل الصوت. هذه الآية مكتوبة، أكمل ما بعدها:",
@@ -229,7 +229,7 @@ const STR = {
     sabrQShort: "Easy", sabrQMid: "Medium", sabrQLong: "Hard",
     sabrQLenHint: (k) => ({ short: "After the Sheikh recites, you continue about 4 to 5 lines.", mid: "After the Sheikh recites, you continue half to three quarters of a page.", long: "After the Sheikh recites, you continue a page or more (up to a page and a half)." })[k],
     sabrPrepMic: "Preparing the microphone…", sabrVQ: "The Sheikh recites, you continue",
-    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", sabrVSkip: "⚠️ Mistake: you skipped words. Go back to where you were", sabrVEnded: "Question finished",
+    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", peekTitle: "Show the next two words", peekOff: "Off", peekOn: "On", sabrVSkip: "⚠️ Mistake: you skipped words. Go back to where you were", sabrVEnded: "Question finished",
     sabrVMeta: (w) => `You need to recite about ${num(w)} words`,
     sabrReplay: "🔁 Replay", sabrDone: "✅ Done", sabrSkip: "I don't know",
     sabrAudioFail: "Couldn't play the Sheikh's audio. Here is the ayah in text; continue after it:",
@@ -1143,6 +1143,7 @@ const flags = createFlags({ store, base: __DL_BASE__, build: __BUILD__ });
 const report = createReporter({ store, build: __BUILD__, submit: (body) => feedback.submit(body) });
 addEventListener("error", (e) => { if (e.error) report("error", e.error); });
 addEventListener("unhandledrejection", (e) => { if (e.reason?.name !== "AbortError" && e.reason?.name !== "NotAllowedError") report("promise", e.reason); });
+const peekOn = () => store.get("peek") === "on";   // إظهار الكلمتين التاليتين (تلميح)
 const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
 const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // الافتراضي: متوسط (أقل إنذارات كاذبة)
 // long_vowel و vowel_length (مد بدل حركة أو العكس) مشالين عمداً: كانوا يطلعوا كتير على قراءة صحيحة.
@@ -1364,7 +1365,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
   if (!mistakes.size) clips.clear();
-  const rec = { parts: [], len: 0 };
+  const rec = { parts: [], len: 0, words: new Map() };   // words: امتى وصل لكل كلمة
   const offRec = session.onAudio((a) => {
     if (rec.len > 10 * 60 * 16000) return;   // حد 10 دقايق
     rec.parts.push(Int16Array.from(a, (x) => Math.max(-1, Math.min(1, x)) * 32767));
@@ -1432,6 +1433,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       const el = wordEl(w);
       if (!el) return;
       me.reached = w;
+      if (!rec.words.has(el.dataset.k)) rec.words.set(el.dataset.k, rec.len);
       if (!me.far || wordPos(w) > wordPos(me.far)) me.far = w;
       for (const [id, x] of held) if (wordPos(x.location) <= wordPos(me.far)) { held.delete(id); onEvent(x); }
       $("text").querySelector(".cur")?.classList.remove("cur");
@@ -1445,6 +1447,9 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         // الحالية بتضل مخفية: المحرك ممكن يسبق القارئ، فلو كشفناها بيعرف أول الآية الجاية قبل ما يقولها
         for (let i = me.shownTo ?? 0; i < at; i++) me.words[i].classList.add("shown");
         me.shownTo = Math.max(me.shownTo ?? 0, at);
+        // .peek مو .shown: التلميح ما بينحسب تسميع
+        for (const x of $("text").querySelectorAll(".w.peek")) x.classList.remove("peek");
+        if (peekOn()) for (const x of me.words.slice(at, at + 2)) x.classList.add("peek");
       }
       const r = el.getBoundingClientRect();
       if (r.top < innerHeight * 0.25 || r.bottom > innerHeight * 0.7) el.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1535,6 +1540,7 @@ async function finish(me = run, completed = false) {
   // اقفل بدء جلسة ثانية طوال تحرير المايك أو الانتقال بين السور.
   finishing = true;
   run = null;
+  for (const x of $("text").querySelectorAll(".w.peek")) x.classList.remove("peek");
   if (me.reached) wordEl(me.reached)?.classList.add("shown");   // المايك رح يسكّر: منكشف آخر كلمة وصلها
   const ayat = recitedAyat();   // قبل ما تتغيّر الصفحة
   clearTimeout(me.timer);
@@ -1801,7 +1807,12 @@ function myClip(i, w) {
   const c = clips.get(`${ayahs[i].s}:${ayahs[i].a}:${w}`);
   if (!c) return null;
   return () => {
-    const from = Math.max(0, c.at - 7 * 16000), to = Math.min(c.rec.len, c.at + 16000);
+    const before = [];   // الكلمات اللي قبل الغلط، من الأقرب (ولو بالآية السابقة)
+    for (let a = i, n = w - 1; before.length < 5; n--) {
+      if (n < 1) { if (--a < 0 || ayahs[a].s !== ayahs[i].s) break; n = ayahs[a].words.length; }
+      before.push(c.rec.words.get(`${ayahs[a].s}:${ayahs[a].a}:${n}`));
+    }
+    const from = clipStart(before, c.at), to = Math.min(c.rec.len, c.at + 16000);
     const v = new DataView(new ArrayBuffer(44 + (to - from) * 2));
     const str = (o, s) => [...s].forEach((ch, j) => v.setUint8(o + j, ch.charCodeAt(0)));
     str(0, "RIFF"); v.setUint32(4, v.byteLength - 8, true); str(8, "WAVEfmt ");
@@ -2266,6 +2277,7 @@ function buildSegs() {
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));
   });
+  peekSeg("segPeek");
   seg($("segSens"), [["fast", t("sensFast")], ["mid", t("sensMid")], ["slow", t("sensSlow")]], sens(), (v) => {
     store.set("sens", v);
     buildSegs(); // حدّث حالة الزر المرئي فوراً، لا تكتفِ بحفظ القيمة في التخزين.
@@ -2711,6 +2723,8 @@ function sabrPage(q, r) {
       if (q.prompt.includes(i)) cls = k < Math.ceil((heard[i] || 0) * ayahs[i].words.length) ? "" : "hid";
       else if (j >= 0) cls = !done && (j > reached || skipped.has(j) || missed.has(j)) ? "hid"
         : bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j < reached ? "" : "hid";
+      // التلميح: الكلمتين الجايين بلون باهت، بس وقت ما يكون دورك تقرا
+      if (j >= 0 && sabr.sub === "listen" && peekOn() && j >= reached && j <= Math.max(reached, 0) + 1 && !bad.has(j) && !skipped.has(j)) cls = "peek";
       html += `<span class="${cls}"${cls === "err" || cls === "tash" ? ` data-ay="${i}" data-w="${k + 1}" role="button"` : ""}>${w}</span> `;
     });
     html += `<small>﴿${num(ayahs[i].a)}﴾</small> `;
@@ -2768,7 +2782,9 @@ function sabrRefresh() {
   const [a, b] = sabrRange();
   $("sabrScopeInfo").textContent = t("sabrScopeInfo", b - a, num(p1), num(p2));
 }
+const peekSeg = (id) => seg($(id), [["off", t("peekOff")], ["on", t("peekOn")]], peekOn() ? "on" : "off", (v) => { store.set("peek", v); peekSeg(id); });
 function sabrSetup() {
+  peekSeg("segSabrPeek");
   seg($("segSabrKind"), [["voice", t("sabrKindVoice")], ["mcq", t("sabrKindMcq")]], sabrCfg.kind, (v) => { sabrCfg.kind = v; sabrSave(); sabrSetup(); });
   $("sabrKindHint").textContent = t(sabrCfg.kind === "voice" ? "sabrKindVoiceHint" : "sabrKindMcqHint");
   seg($("segSabrMode"), [["juz", t("sabrJuzMode")], ["surah", t("sabrSurahMode")]], sabrCfg.mode, (v) => { sabrCfg.mode = v; sabrSave(); sabrSetup(); });

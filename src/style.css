@@ -101,7 +101,7 @@ input[type=range] { width:100%; accent-color:var(--accent); }
 .warn { color:var(--warn); text-decoration:underline dotted; }
 .tash { color:#b45309; background:color-mix(in srgb, #f59e0b 22%, transparent); border-bottom:2px solid #f59e0b; }
 .bad { color:var(--bad); background:color-mix(in srgb, var(--bad) 18%, transparent); }
-.hiding .w:not(.shown):not(.bad) { color:transparent; border-bottom:1px solid var(--line); text-decoration:none; }
+.hiding .w:not(.shown):not(.bad):not(.peek) { color:transparent; border-bottom:1px solid var(--line); text-decoration:none; }
 
 /* الشريط السفلي للقراءة */
 footer#bar { position:fixed; bottom:0; inset-inline:0; z-index:6; padding:10px 14px calc(12px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--line); border-radius:24px 24px 0 0; box-shadow:0 -2px 8px #0000001f; }
@@ -514,3 +514,18 @@ select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12p
 .ms-row.tash b { color:#d97706; }
 .ms-row small { color:var(--muted); }
 .ms-row span { width:100%; }
+
+.hiding .w.peek:not(.shown):not(.bad) { color:var(--muted); }
+#sabrPageBox .peek { color:var(--muted); border-bottom:2px dashed var(--line); }
+
+/* ألوان القوائم: كل صف بلون من خمسة بالدور */
+#list > :nth-child(5n+1), #drawer .d-items > :nth-child(5n+1), .dl-row:nth-child(5n+1), .ms-row:nth-child(5n+1) { --c:#1f9d62; }
+#list > :nth-child(5n+2), #drawer .d-items > :nth-child(5n+2), .dl-row:nth-child(5n+2), .ms-row:nth-child(5n+2) { --c:#c08a1e; }
+#list > :nth-child(5n+3), #drawer .d-items > :nth-child(5n+3), .dl-row:nth-child(5n+3), .ms-row:nth-child(5n+3) { --c:#2b7fc4; }
+#list > :nth-child(5n+4), #drawer .d-items > :nth-child(5n+4), .dl-row:nth-child(5n+4), .ms-row:nth-child(5n+4) { --c:#8a5cc7; }
+#list > :nth-child(5n), #drawer .d-items > :nth-child(5n), .dl-row:nth-child(5n), .ms-row:nth-child(5n) { --c:#d0586e; }
+#list > *, .dl-row, .ms-row { border:1px solid color-mix(in srgb, var(--c) 35%, var(--line)); border-inline-start:4px solid var(--c);
+  background:color-mix(in srgb, var(--c) 7%, var(--card)); }
+#list .badge, .dl-row:not(.done) .badge { color:var(--c); background:color-mix(in srgb, var(--c) 18%, transparent); }
+.dl-row.done .badge { background:var(--c); }
+#drawer .d-items svg { box-sizing:content-box; padding:6px; border-radius:10px; color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); }
