@@ -640,6 +640,7 @@ function route() {
   else if (screen === "sabr") renderSabr();
   else if (screen === "wird") wird.paint();
   else if (screen === "admin") void loadAdminData();
+  paintStreak();
 }
 
 async function renderRights() {
@@ -1839,7 +1840,13 @@ const review = createReview({
 });
 
 // الورد اليومي: بينحسب من آيات التسميع والسبر الصوتي
-const wird = createWird({ store, num, root: $("wird"), juzStartPage: data.juz.map((id) => pageOf[id - 1]), pageOf });
+const wird = createWird({ store, num, root: $("wird"), juzStartPage: data.juz.map((id) => pageOf[id - 1]), pageOf, onChange: () => paintStreak() });
+// أيام الحماسة بالشريط الفوقاني: ملوّنة إذا ورد اليوم خلص
+function paintStreak() {
+  const { days, today } = wird.streak(), b = $("streakTop");
+  b.classList.toggle("on", today);
+  b.querySelector("b").textContent = num(days);
+}
 const hmap = createMap({ store, ayahs, name: (s) => sname(s), num });
 $("mapBtn").addEventListener("click", () => { document.body.classList.remove("menu"); hmap.open(); });
 // الآيات اللي وصل لآخر كلمة فيها
@@ -2319,6 +2326,7 @@ function go(delta) {
   const n = Math.min(max, Math.max(1, view.n + delta));
   location.replace(`#/${view.type}/${n}`);
 }
+$("streakTop").onclick = () => { location.hash = "#/wird"; };
 $("mic").onclick = () => (run ? finish() : pendingStart ? pendingStart.cancel() : start());
 $("findBtn").onclick = startFind;
 

@@ -529,3 +529,16 @@ select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12p
 #list .badge, .dl-row:not(.done) .badge { color:var(--c); background:color-mix(in srgb, var(--c) 18%, transparent); }
 .dl-row.done .badge { background:var(--c); }
 #drawer .d-items svg { box-sizing:content-box; padding:6px; border-radius:10px; color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); }
+
+#streakTop { margin-inline-start:auto; flex:none; display:flex; align-items:center; gap:4px; padding:5px 10px; border-radius:999px; font-size:14px;
+  border:1px solid var(--line); background:var(--card); color:var(--muted); filter:grayscale(1); }
+#streakTop.on { filter:none; color:#d9620b; border-color:#f0a04b; background:color-mix(in srgb, #f08a24 16%, var(--card)); }
+#streakTop + #support { margin-inline-start:0; }
+#title { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media (max-width:430px) {
+  header#top { gap:6px; padding-inline:8px; }
+  header#top #hlogo { display:none; }
+  header#top #support { padding:5px 8px; font-size:12px; }
+  #streakTop { padding:5px 8px; }
+}
+@media (max-width:430px) { header#top #support:has(~ #hide:not([hidden])) { display:none; } header#top:has(#hide:not([hidden])) #streakTop { margin-inline-start:auto; } }

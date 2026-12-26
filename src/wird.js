@@ -68,7 +68,7 @@ export function finishToday(s, total, today) {
   return complete(s, today);
 }
 
-export function createWird({ store, num, root, juzStartPage, pageOf }) {
+export function createWird({ store, num, root, juzStartPage, pageOf, onChange = () => {} }) {
   const read = () => load(store.get("wird"), dayKey());
   const time = () => (/^\d\d:\d\d$/.test(store.get("remind") || "") ? store.get("remind") : "");   // فاضي = مطفي
   const pageAyat = new Map();
@@ -90,7 +90,7 @@ export function createWird({ store, num, root, juzStartPage, pageOf }) {
     const off = !s.plan || s.plan.pos >= planPages(s.plan, juzStartPage).length;
     void syncReminder({ time: off ? "" : time(), doneToday: s.last >= dayKey() });
   }
-  const save = (s) => { store.set("wird", JSON.stringify(s)); sync(s); paint(); };
+  const save = (s) => { store.set("wird", JSON.stringify(s)); sync(s); paint(); onChange(); };
 
   function paintSetup(s) {
     const p = s.plan || { from: 1, to: 30, rev: false, ppd: 5 };
@@ -219,6 +219,7 @@ export function createWird({ store, num, root, juzStartPage, pageOf }) {
   sync();
   return {
     paint: () => { editing = false; paint(); },
+    streak: () => { const s = read(), today = dayKey(); return { days: streakNow(s, today), today: s.last === today }; },
     add: (ids) => {
       const s = read();
       if (!s.plan || !ids.length) return;
