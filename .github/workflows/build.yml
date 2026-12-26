@@ -13,7 +13,7 @@ on:
         type: boolean
         default: true
 env:
-  BUILD_BASE: "81"   # رقم آخر تشغيل قديم؛ رقم الإصدار = رقم التشغيل - هالرقم (فأول إصدار جديد = 1)
+  BUILD_BASE: "112"   # رقم آخر تشغيل قديم؛ رقم الإصدار = رقم التشغيل - هالرقم (فأول إصدار جديد = 1)
 concurrency:
   group: release
   cancel-in-progress: false
