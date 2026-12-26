@@ -21,7 +21,7 @@ await mkdir("www/v3/reference", { recursive: true });
 await mkdir("www/v3/runtime/ort", { recursive: true });
 
 // النص العثماني (Tanzil) بنفس ترقيم الكلمات الذي يستعمله المحرك
-const ref = JSON.parse(await readFile(`${core}/assets/ref-v3.json`, "utf8"));
+const ref = JSON.parse(await readFile("node_modules/tilawa-text/assets/ref-v3.json", "utf8"));
 const surahs = SurahList.slice(1, 115).map((s) => s[4]);
 const data = {
   notice: "Tanzil Quran Text, Copyright (C) 2007-2021 Tanzil Project. License: Creative Commons Attribution 3.0. https://tanzil.net",
@@ -33,7 +33,7 @@ const data = {
 };
 await writeFile("www/data.json", JSON.stringify(data));
 
-await copyFile(`${core}/assets/ref-v3.json`, "www/v3/reference/ref-v3.json");
+await copyFile(`${core}/assets/ref-v6-45.json`, "www/v3/reference/ref-v6-45.json");
 for (const f of await readdir(ortDir))
   if (/^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/.test(f)) await copyFile(`${ortDir}/${f}`, `www/v3/runtime/ort/${f}`);
 await copyFile(`${ortDir}/ort.all.bundle.min.mjs`, "www/v3/runtime/ort/ort.all.bundle.min.mjs");
@@ -127,8 +127,8 @@ async function openRelease() {
 async function addModel(rel, hash) {
   let bytes;
   try {
-    console.log("تنزيل النموذج:", "https://tilawa.dev/v3/" + rel);
-    const res = await fetch("https://tilawa.dev/v3/" + rel);
+    console.log("تنزيل النموذج:", "https://tilawa.dev/v6/" + rel);
+    const res = await fetch("https://tilawa.dev/v6/" + rel);
     if (!res.ok) throw new Error(String(res.status));
     bytes = Buffer.from(await res.arrayBuffer());
   } catch (e) {
@@ -143,7 +143,7 @@ async function addModel(rel, hash) {
 }
 
 if (!noModel) {
-  const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
+  const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === "lite");
   await addModel(tier.base + tier.manifest.file, tier.sha256);
   // نموذج التحقق من الكلمة (V5 word verifier، 2.2MB): هو اللي بيفحص الحركات (فتحة/كسرة/ضمة) والشدة داخل الكلمة.
   // بدونه وضع النطق بيشتغل بنص قوته. المحرك بيجيبه من <assetBase>/models/... فنحطه بنفس المسار.

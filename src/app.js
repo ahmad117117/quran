@@ -920,9 +920,8 @@ function loadEngine() {
     return createTilawa({
       assetBase: new URL("v3/", location.href).href,
       wasmPaths: new URL("v3/runtime/ort/", location.href).href,
-      tier: __TIER__,
+      tier: "lite",
       threads,
-      ...(compatOn() ? { wordVerifier: false } : {}),
       telemetry: false,
       signal: controller.signal,
     });
@@ -1173,7 +1172,8 @@ const hardSet = () => new Set([...(store.get("hard") || "")].filter((c) => HARD[
 function forgiven(e, word = "") {
   const hard = hardSet();
   if (e.errorClass === "tafkheem" && hard.has("ر") && word.includes("ر")) return true;
-  const want = e.expected?.replaceAll("|", ""), got = e.observed?.replaceAll("|", "");
+  const norm = (x) => x?.replaceAll("|", "").replaceAll("ʀ", "ر").replaceAll("ɫ", "ل");
+  const want = norm(e.expected), got = norm(e.observed);
   if (!want || !got || ![...want].some((c) => hard.has(c))) return false;
   const re = want.replace(/(.)\1*/gu, (run, c) => (hard.has(c) ? `[${HARD[c]}]*` : run.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   return new RegExp(`^${re}$`, "u").test(got);
@@ -1200,7 +1200,7 @@ function pronPolicy(full) {
   if (off.has("aarid")) by[5] = null; else delete by[5];
   return { ...level, classes, maddShortByClass: by };
 }
-const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
+const hasVerifier = (tilawa) => !!tilawa?.model?.verifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c, ...compatPolicy() };
   const m = tashMode();
