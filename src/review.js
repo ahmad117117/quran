@@ -108,7 +108,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
     box.querySelector(".rv-word").hidden = !it.words.length;
     box.querySelector(".rv-said").replaceChildren(...it.words.filter((w) => w.kind !== "stop").map((w) => {
       const row = document.createElement("div"), t = document.createElement("span"), b = document.createElement("button");
-      t.textContent = `الصح: ${v.words[w.w - 1]}${w.heard ? ` — التطبيق سمع: ${w.heard}` : ""}`;
+      t.textContent = `الصح: ${v.words[w.w - 1]}${w.why ? ` — ${w.why}` : ""}${w.heard ? ` — التطبيق سمع: ${w.heard}` : ""}`;
       b.type = "button";
       b.textContent = w.reported ? "تم" : "قلتها صح";
       b.disabled = !!w.reported;
@@ -140,11 +140,11 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
     box = null;
   }
   // list: [{ i: فهرس الآية، words: [{ w, kind: "bad" | "tash" | "stop" }], note }]
-  function open(list) {
+  function open(list, start = 0) {
     if (!list.length) return;
     close();
     onOpen?.();
-    items = list; at = 0;
+    items = list; at = start;
     box = document.createElement("div");
     box.id = "review";
     box.innerHTML = `<div class="rv-sheet" role="dialog" aria-modal="true" aria-label="مراجعة الأخطاء">
@@ -180,7 +180,7 @@ export function createReview({ ayahs, ayahSources, label, num, reciterName, onOp
     q(".rv-all").onclick = () => { void playAll(); };
     document.body.append(box);
     paint();
-    void playItem(items[0], (stop(), token));
+    void playItem(items[at], (stop(), token));
   }
   // ضغطة على كلمة غلط بالصفحة: الكلمة وحدها ثم آيتها بصوت القارئ
   async function hear(i, w) {

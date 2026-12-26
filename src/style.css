@@ -501,3 +501,13 @@ body:has(#tasmeeResult) #text { padding-bottom:180px; }
 select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--bg); direction:ltr; }
 .card select.speed { width:100%; padding:11px; }
 .bar-top select.speed { flex:none; }
+
+.rv-text .tash { color:#d97706; background:color-mix(in srgb, #d97706 18%, transparent); }
+#moreBtn { display:block; margin:-4px auto 8px; }
+#moreBtn[hidden] { display:none; }
+#mistakes { position:fixed; inset:0; z-index:65; display:flex; align-items:flex-end; justify-content:center; background:#0008; }
+.ms-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; width:100%; margin-top:8px; padding:10px 12px; border-radius:14px; text-align:start; color:var(--ink); }
+.ms-row b { flex:1; font-family:"Quran", serif; font-size:24px; font-weight:400; color:var(--bad); }
+.ms-row.tash b { color:#d97706; }
+.ms-row small { color:var(--muted); }
+.ms-row span { width:100%; }

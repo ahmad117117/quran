@@ -61,7 +61,7 @@ const STR = {
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
     tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
     tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
-    tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
+    more: "عرض المزيد", myMistakes: "كل أخطائي", errMem: "خطأ حفظ", errMemWrong: "قلت الكلمة غلط", errOmitted: "نسيت الكلمة", errAdded: "زدت كلام هون", errSkipped: "نطّيت الكلمة", tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
     tashLvlHint: "«حاد» بيلقط أخطاء أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» بينهم. غيّر وجرّب بقراءتك.", navShare: "مشاركة التطبيق",
     tashMaddDetail: (h, w) => `مدّيته ≈ ${h} حركة والمطلوب ${w}`, tashMissing: (x) => `نقصت: ${x}`, tashExtra: (x) => `زيادة: ${x}`, tashSwap: (got, want) => `قلت ${got} بدل ${want}`,
     tashCount: (n) => `${n} ملاحظة تشكيل`,
@@ -158,7 +158,7 @@ const STR = {
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
     tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda, madd and look-alike letters. “Tajweed” adds ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
     tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
-    tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
+    more: "Show more", myMistakes: "All my mistakes", errMem: "Memorization mistake", errMemWrong: "Wrong word", errOmitted: "Word left out", errAdded: "Extra words here", errSkipped: "Word skipped", tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
     tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” sits in between. Try them with your recitation.", navShare: "Share the app",
     tashMaddDetail: (h, w) => `held ≈ ${h} counts, needed ${w}`, tashMissing: (x) => `missing: ${x}`, tashExtra: (x) => `extra: ${x}`, tashSwap: (got, want) => `said ${got} instead of ${want}`,
     tashCount: (n) => `${n} pronunciation note(s)`,
@@ -712,7 +712,10 @@ function renderReader() {
 }
 
 const wordEl = (r) => $("text").querySelector(`[data-k="${key(r)}"]`);
-const setStatus = (x) => { $("status").textContent = x; };
+const setStatus = (x) => {
+  $("status").textContent = x;
+  $("moreBtn").hidden = !$("text").querySelector(".w.bad, .w.tash");
+};
 
 /* ---------- نطاق الاستماع والتسميع (من آية إلى آية) ---------- */
 function fillRange(from, to) {
@@ -1078,7 +1081,7 @@ async function start() {
   if (busy || run || finishing) return;
   if (finder) await stopFind();
   stopPlay();
-  review.close();
+  review.close(); closeMistakes();
   hideResult();
   busy = true;
   lockRange();
@@ -1142,10 +1145,11 @@ addEventListener("error", (e) => { if (e.error) report("error", e.error); });
 addEventListener("unhandledrejection", (e) => { if (e.reason?.name !== "AbortError" && e.reason?.name !== "NotAllowedError") report("promise", e.reason); });
 const errMode = () => (store.get("errmode") === "end" ? "end" : "now");
 const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // الافتراضي: متوسط (أقل إنذارات كاذبة)
+// long_vowel و vowel_length (مد بدل حركة أو العكس) مشالين عمداً: كانوا يطلعوا كتير على قراءة صحيحة.
 // كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
 const PRON = {
-  vowels: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda"],
-  letters: ["short_vowel", "long_vowel", "vowel_length", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
+  vowels: ["short_vowel", "madd_natural", "missing_shadda"],
+  letters: ["short_vowel", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
 };
 // التشكيل شغّال دائماً، والتجويد خيار للمستخدم (والإدارة فيها توقف التنين مؤقتاً)
 const tajweedOn = () => (store.get("tajweed") || (store.get("tash") === "full" ? "on" : "off")) === "on";
@@ -1177,7 +1181,6 @@ function forgiven(e, word = "") {
 // خيارات الفحص اللي بيقدر المستخدم يشيلها
 const TASH_OPTS = [
   ["harakat", "الحركات والشدة", "Vowels & shadda"],
-  ["maddLetter", "حروف المد", "Long vowels"],
   ["muttasil", "المد المتصل", "Muttasil madd"],
   ["lazim", "المد اللازم", "Lazim madd"],
   ["aarid", "المد العارض للسكون", "Aarid madd"],
@@ -1189,8 +1192,7 @@ const TASH_OPTS = [
 const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid"]); } catch { return new Set(["aarid"]); } };
 function pronPolicy(full) {
   const off = tashSkip(), level = TASH_LVL[tashLevel()];
-  const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat"
-    : c === "long_vowel" || c === "vowel_length" ? "maddLetter" : c;
+  const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat" : c;
   const classes = [...PRON.letters, ...(full ? ["ghunna", "qalqalah", "tafkheem"] : [])].filter((c) => !off.has(group(c)));
   const by = { ...level.maddShortByClass };
   if (off.has("muttasil")) by[3] = by[7] = null;
@@ -1237,7 +1239,7 @@ function tashDetail(e) {
   } catch { return ""; }
 }
 const TASH_BEEP = true;   // زمّارة خاصة بخطأ التشكيل (نغمتان ناعمتان) إضافةً للتلوين البرتقالي
-const tashText = (cls, detail) => t(TASH_LABEL[cls] ?? "tashGeneric") + (detail ? ` — ${detail}` : "");
+const tashText = (cls, detail) => detail || t(TASH_LABEL[cls] ?? "tashGeneric");
 function markTash(me, id, cls, el, detail = "") {
   if (!el) return;
   el.classList.add("tash");
@@ -1292,6 +1294,7 @@ function markSkipped(me, from, to, mistakes) {
     if (p <= wordPos(from) || p >= wordPos(to)) continue;
     el.classList.add("shown");
     if (el.classList.contains("bad")) continue;
+    el.dataset.err = "skipped_passage";
     if (me.errMode === "end") { me.log.set(`skip:${el.dataset.k}`, { state: "confirmed", el }); continue; }
     el.classList.add("bad");
     mistakes.set(`skip:${el.dataset.k}`, el);
@@ -1459,7 +1462,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
       }
       // وضع "بعد الإيقاف": نسجّل بصمت (بدون صفارة ولا تلوين) وبنعرض الأخطاء كلها لما توقف
       mistakes.delete(`skip:${el?.dataset.k}`);
-      if (el) el.dataset.heard = e.observed || "";
+      if (el) { el.dataset.heard = e.observed || ""; el.dataset.err = e.errorClass || ""; }
       if (me.errMode === "end") {
         me.log.set(e.id, { state: e.state, due: e.due === true, el });
         return;
@@ -1834,10 +1837,45 @@ function readerMistakes() {
   for (const el of $("text").querySelectorAll(".w.bad, .w.tash")) {
     const i = +el.dataset.x, w = +el.dataset.k.split(":")[2];
     if (!map.has(i)) map.set(i, { i, words: [] });
-    map.get(i).words.push({ w, kind: el.classList.contains("bad") ? "bad" : "tash", heard: el.dataset.heard || "" });
+    const bad = el.classList.contains("bad");
+    map.get(i).words.push({ w, kind: bad ? "bad" : "tash", heard: el.dataset.heard || "", why: bad ? t(MEM_LABEL[el.dataset.err] ?? "errMem") : el.title });
   }
   return [...map.values()].sort((a, b) => a.i - b.i);
 }
+const MEM_LABEL = { wrong_word: "errMemWrong", omitted_word: "errOmitted", added_word: "errAdded", skipped_passage: "errSkipped" };
+
+// "عرض المزيد": كل الأخطاء بقائمة وحدة، كل كلمة وشو غلطها
+function closeMistakes() { $("mistakes")?.remove(); }
+function showMistakes() {
+  closeMistakes();
+  const list = readerMistakes();
+  if (!list.length) return;
+  const box = document.createElement("div");
+  box.id = "mistakes";
+  box.innerHTML = `<div class="rv-sheet" role="dialog" aria-modal="true">
+    <div class="rv-head"><b></b><button type="button" class="rv-x" aria-label="إغلاق">✕</button></div>
+    <div class="ms-list"></div></div>`;
+  const total = list.reduce((n, it) => n + it.words.length, 0);
+  box.querySelector("b").textContent = `${t("myMistakes")} (${num(total)})`;
+  box.querySelector(".ms-list").append(...list.flatMap((it, k) => it.words.map((w) => {
+    const v = ayahs[it.i];
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = `ms-row ${w.kind}`;
+    row.innerHTML = "<b></b><small></small><span></span>";
+    row.querySelector("b").textContent = v.words[w.w - 1];
+    row.querySelector("small").textContent = `${sname(v.s)} · ${num(v.a)}`;
+    row.querySelector("span").textContent = w.why;
+    // الضغط بيفتح المراجعة الصوتية على نفس الآية (مو أثناء التسميع: المايك بيسمع الصوت)
+    row.onclick = () => { if (run || busy || finishing) return; closeMistakes(); review.open(list, k); };
+    return row;
+  })));
+  box.querySelector(".rv-x").onclick = closeMistakes;
+  box.onclick = (e) => { if (e.target === box) closeMistakes(); };
+  document.body.append(box);
+}
+$("moreBtn").addEventListener("click", showMistakes);
+
 function showResult() {
   hideResult();
   const total = $("text").querySelectorAll(".w.shown, .w.bad, .w.tash").length;
@@ -1878,7 +1916,8 @@ const ayahBlob = async (rec, n) => (await ahead.get(`${rec}:${n}`)) || dbGet(`${
 /* ---------- سرعة التلاوة ---------- */
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const currentSpeed = () => (SPEEDS.includes(Number(store.get("speed"))) ? Number(store.get("speed")) : 1);
-const applySpeed = (el) => { el.defaultPlaybackRate = el.playbackRate = currentSpeed(); };
+// function مو const: createReview بياخدها قبل هالسطر، وبالحزمة المبنية const بتوصله undefined فبيسكت كل صوت المراجعة
+function applySpeed(el) { el.defaultPlaybackRate = el.playbackRate = currentSpeed(); }
 function fillSpeeds() {
   document.querySelectorAll("select.speed").forEach((sel) => {
     sel.replaceChildren(...SPEEDS.map((v) => new Option(`${v}×`, String(v))));
@@ -2303,7 +2342,7 @@ document.querySelectorAll("#tabs button").forEach((b) => { b.onclick = () => { t
 document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () => { document.body.classList.remove("menu"); if (location.hash === b.dataset.go || (!location.hash && !b.dataset.go)) return route(); location.hash = b.dataset.go; }; });
 $("menuBtn").onclick = () => document.body.classList.add("menu");
 $("scrim").onclick = () => document.body.classList.remove("menu");
-addEventListener("hashchange", () => { review.close(); hideResult(); if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
+addEventListener("hashchange", () => { review.close(); closeMistakes(); hideResult(); if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
 
 /* ---------- السبر (اختبار الحفظ) ---------- */
 const SABR_DEF = { kind: "voice", mode: "juz", j1: 1, j2: 1, p1: 0, p2: 0, sur: 1, mist: 2, count: 5, qlen: "mid", stop: true };
