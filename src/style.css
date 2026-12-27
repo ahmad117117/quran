@@ -195,6 +195,9 @@ button.link { border:0; background:transparent; color:var(--accent); padding:6px
 #markBtn { flex:none; padding:10px 12px; }
 #markBtn.on { background:var(--gold); border-color:var(--gold); color:#fff; }
 #markBtn.on svg { fill:currentColor; }
+#autoNextBtn { flex:none; padding:10px 12px; margin-inline-start:auto; }
+#autoNextBtn.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+body.reciting #text { padding-block:35vh 40vh; }
 .out { opacity:.32; }
 .num.mark { background:var(--gold); color:#fff; border-radius:8px; padding:0 5px; }
 .acct-email { display:block; margin:-4px 0 10px; }
