@@ -1,4 +1,4 @@
-import { isBehind, isCoherent, gate, skippedWords, clipStart } from "./follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart, isStretch } from "./follow.js";
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { createMap } from "./hmap.js";
@@ -1160,22 +1160,23 @@ const tashMode = () => (compatOn() || flags.off("tashkeel") ? "off" : tajweedOn(
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // عتبات متحفّظة: ما منعلن خطأ تشكيل أو تجويد إلا لما المحرك يكون واثق. ما بتأثر على السرعة.
 const TASH = {
-  slipNeed: 6,             // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
+  slipNeed: 7.5,           // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
   minConf: 0.85,           // الافتراضي 0.75
   agreeShare: 0.6,         // الافتراضي 0.5: الفحصين لازم يتفقوا أكتر قبل ما نعلن خطأ
-  gemProbBelow: 0.18,      // الشدة، الافتراضي 0.25: ما منقول "الشدة ناقصة" إلا لما تكون ناقصة بوضوح
-  gemRatioBelow: 0.78,     // الافتراضي 0.85
+  gemProbBelow: 0.08,      // الشدة، الافتراضي 0.25: ما منقول "الشدة ناقصة" إلا لما تكون ناقصة بوضوح
+  gemRatioBelow: 0.7,      // الافتراضي 0.85
   articulatoryBelow: 0.08, // غنة/قلقلة/تفخيم، الافتراضي 0.2: الأقل = أخطاء أقل
   // المد القصير بينحسب بس إذا قصير بوضوح، والعارض للسكون (5) جائز قصره فما منحكم عليه
   maddShortByClass: { 3: 1.6, 4: 2.5, 5: 0, 7: 1.6 },
 };
 // حدّة الكشف: "عادي" هي العتبات المتحفّظة فوق (الافتراضي)، "حاد" بيلقط أكثر، "هادي" بيحكم بس لما يكون متأكد
-const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { ...TASH, slipNeed: 7.5 } };
+const TASH_LVL = { sharp: { slipNeed: 5, minConf: 0.75 }, normal: TASH, calm: { ...TASH, slipNeed: 9, gemProbBelow: 0.04 } };
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 // حروف صعبة على القارئ (لثغة مثلاً): ما منحاسبه عليها
 const HARD = { "ر": "رغويلء", "س": "سثشص", "ص": "صسث", "ذ": "ذدزظ", "ث": "ثسفت", "ق": "قكءغ", "غ": "غرخ", "ظ": "ظزذض", "ض": "ضدظ" };
 const hardSet = () => new Set([...(store.get("hard") || "")].filter((c) => HARD[c]));
 function forgiven(e, word = "") {
+  if (isStretch(e)) return true;
   const hard = hardSet();
   if (e.errorClass === "tafkheem" && hard.has("ر") && word.includes("ر")) return true;
   const want = e.expected?.replaceAll("|", ""), got = e.observed?.replaceAll("|", "");
@@ -1194,7 +1195,7 @@ const TASH_OPTS = [
   ["qalqalah", "القلقلة", "Qalqalah", true],
   ["tafkheem", "التفخيم والترقيق", "Tafkheem", true],
 ];
-const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid"]); } catch { return new Set(["aarid"]); } };
+const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid", "tafkheem"]); } catch { return new Set(["aarid", "tafkheem"]); } };
 function pronPolicy(full) {
   const off = tashSkip(), level = TASH_LVL[tashLevel()];
   const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat" : c;

@@ -22,3 +22,10 @@ export function clipStart(before, at) {
   const t = before.slice(2).find((x) => x !== undefined && x < at);
   return Math.max(0, t === undefined || at - t > 10 * 16000 ? at - 4 * 16000 : t - 8000);
 }
+
+// القارئ مدّ الصوت شوي (بغنّة أو وقف) والمحرك سمعها حركة زايدة: "a" صارت "aaa". مو خطأ.
+export function isStretch({ errorClass, expected: a, observed: b }) {
+  if (errorClass === "missing_shadda" || typeof a !== "string" || typeof b !== "string" || b.length <= a.length) return false;
+  const squeeze = (s) => s.replace(/([aiuAIU])\1+/g, "$1");
+  return squeeze(a) === squeeze(b);
+}
