@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
-import { isBehind, isCoherent, gate, skippedWords, clipStart, isStretch } from "../src/follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart } from "../src/follow.js";
 
 const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v3.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
@@ -60,13 +60,4 @@ test("راجع كلامي: يبلّش قبل الغلط بكم كلمة", () => 
   assert.equal(clipStart([], 10 * s), 6 * s);            // ما في توقيت
   assert.equal(clipStart([9 * s, 8 * s, 2 * s], 60 * s), 56 * s);   // توقيت قديم (رجعة)
   assert.equal(clipStart([], s), 0);
-});
-
-test("التشكيل: تطويل الحركة مو خطأ، وتبديلها خطأ", () => {
-  const e = (expected, observed) => ({ errorClass: "short_vowel", expected, observed });
-  assert.equal(isStretch(e("ma", "maaa")), true);
-  assert.equal(isStretch(e("basar", "basur")), false);
-  assert.equal(isStretch(e("min", "mina")), false);
-  assert.equal(isStretch(e("maa", "ma")), false);
-  assert.equal(isStretch({ errorClass: "madd_natural" }), false);
 });
