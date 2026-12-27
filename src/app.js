@@ -7,6 +7,7 @@ import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
+import { withDoubleCheck } from "./double-check.js"; 
 import { Browser } from "@capacitor/browser";
 import { Share } from "@capacitor/share";
 import * as A from "./auth.js";
@@ -59,7 +60,7 @@ const STR = {
     errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الشدة والغنة والقلقلة والتفخيم ويدقق أكثر. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الشدة والغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
     tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
     more: "عرض المزيد", myMistakes: "كل أخطائي", errMem: "خطأ حفظ", errMemWrong: "قلت الكلمة غلط", errOmitted: "نسيت الكلمة", errAdded: "زدت كلام هون", errSkipped: "نطّيت الكلمة", tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
     tashLvlHint: "«حاد» بيلقط أخطاء أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» بينهم. غيّر وجرّب بقراءتك.", navShare: "مشاركة التطبيق",
@@ -156,7 +157,7 @@ const STR = {
     errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, madd and look-alike letters. “Tajweed” adds shadda, ghunna, qalqalah and tafkheem, and checks more strictly. Orange marks a note; it is a training aid, not a substitute for a teacher.",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, madd and look-alike letters. “Tajweed” adds shadda, ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
     tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
     more: "Show more", myMistakes: "All my mistakes", errMem: "Memorization mistake", errMemWrong: "Wrong word", errOmitted: "Word left out", errAdded: "Extra words here", errSkipped: "Word skipped", tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
     tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” sits in between. Try them with your recitation.", navShare: "Share the app",
@@ -976,7 +977,7 @@ function loadEngine() {
       ...(compatOn() ? { wordVerifier: false } : {}),
       telemetry: false,
       signal: controller.signal,
-    });
+    }).then(withDoubleCheck);
   };
   const attempt = make(useProxy).catch(async (firstError) => {
     if (controller.signal.aborted) {
@@ -1219,9 +1220,6 @@ const TASH = {
 // حدّة الكشف: "عادي" هي العتبات المتحفّظة فوق (الافتراضي)، "حاد" بيلقط أكثر، "هادي" بيحكم بس لما يكون متأكد
 const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { ...TASH, slipNeed: 7.5 } };
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
-// مع التجويد بمستوى «عادي»: تدقيق أشد على الفتحة والكسرة والضمة وأحكام التجويد (قريب من عتبات المحرك الأصلية).
-// «هادي» بيضل متحفّظ، و«حاد» متل ما هو.
-const TAJWEED_NORMAL = { ...TASH, slipNeed: 5, minConf: 0.75, articulatoryBelow: 0.12 };
 // حروف صعبة على القارئ (لثغة مثلاً): ما منحاسبه عليها
 const HARD = { "ر": "رغويلء", "س": "سثشص", "ص": "صسث", "ذ": "ذدزظ", "ث": "ثسفت", "ق": "قكءغ", "غ": "غرخ", "ظ": "ظزذض", "ض": "ضدظ" };
 const hardSet = () => new Set([...(store.get("hard") || "")].filter((c) => HARD[c]));
@@ -1247,7 +1245,7 @@ const TASH_OPTS = [
 const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid"]); } catch { return new Set(["aarid"]); } };
 function pronPolicy(full) {
   const off = tashSkip();
-  const level = full && tashLevel() === "normal" ? TAJWEED_NORMAL : TASH_LVL[tashLevel()];
+  const level = TASH_LVL[tashLevel()];
   const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat" : c;
   // الشدة من ضمن التجويد: بدونه ما منحاسب عليها
   const classes = [...PRON.letters, ...(full ? ["ghunna", "qalqalah", "tafkheem"] : [])].filter((c) => (full || c !== "missing_shadda") && !off.has(group(c)));
