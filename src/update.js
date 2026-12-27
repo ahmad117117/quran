@@ -6,6 +6,9 @@ export const NATIVE_LEVEL = 1;
 
 // بترجع true إذا التحديث رح يتولّى الموضوع (فما منطلّع شريط "حدّث")
 // إذا انقطع التنزيل منرجع نحاول لحالنا (كل مرة بنستنى أكتر، لحد 5 دقايق) طول ما التطبيق فاتح
+let staged = false;   // الحزمة الجديدة نزلت وجاهزة: منطبّقها بإعادة تحميل بدل تنزيل APK
+export const otaStaged = () => staged;
+export const applyOta = () => LiveUpdate.reload();
 export async function liveUpdate(base, build, fails = 0) {
   const again = (n) => setTimeout(() => void liveUpdate(base, build, n), Math.min(30000 * Math.max(1, n), 300000));
   try {
@@ -20,6 +23,7 @@ export async function liveUpdate(base, build, fails = 0) {
       await LiveUpdate.downloadBundle({ bundleId, url: `${base}/ota.zip`, artifactType: "zip", signature: m.signature });
     }
     await LiveUpdate.setNextBundle({ bundleId });
+    staged = true;
     return true;
   } catch { again(fails + 1); return fails < 5; }
 }

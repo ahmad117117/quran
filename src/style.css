@@ -514,3 +514,10 @@ select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12p
 .ms-row.tash b { color:#d97706; }
 .ms-row small { color:var(--muted); }
 .ms-row span { width:100%; }
+
+#update #updateClose { flex:none; background:none; border:0; color:inherit; font-size:18px; padding:6px 10px; }
+#forceUpdate { position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; background:var(--bg); color:var(--ink); }
+#forceUpdate[hidden] { display:none; }
+#forceUpdate img { width:96px; height:96px; }
+#forceUpdate .primary { min-width:200px; }
+html.forced body { overflow:hidden; }

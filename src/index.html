@@ -37,9 +37,16 @@
   </defs>
 </svg>
 
+<div id="forceUpdate" role="alertdialog" aria-modal="true" aria-labelledby="forceTitle" hidden>
+  <img src="logo.png" alt="">
+  <h2 id="forceTitle" data-i="forceTitle"></h2>
+  <p data-i="forceText"></p>
+  <button id="forceBtn" class="primary" type="button" data-i="updateBtn"></button>
+</div>
 <div id="update" role="status" aria-live="polite" hidden>
   <span data-i="updateTitle"></span>
   <button id="updateBtn" class="primary" type="button" data-i="updateBtn"></button>
+  <button id="updateClose" type="button" aria-label="إغلاق">✕</button>
 </div>
 
 <header id="top">
@@ -322,6 +329,10 @@
     <h3>إيقاف ميزة مؤقتاً</h3>
     <p class="hint">شيل الصح لتوقف الميزة عند المستخدمين.</p>
     <div id="adminFlags"></div>
+    <h3>إجبار التحديث</h3>
+    <p id="forceState"></p>
+    <button id="forceOn" class="primary" type="button">أجبر الجميع على التحديث</button>
+    <button id="forceOff" type="button">إلغاء الإجبار</button>
   </section>
   <section class="card">
     <h3>السائل</h3>

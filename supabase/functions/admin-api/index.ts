@@ -131,7 +131,8 @@ Deno.serve(async (req) => {
       const feedback = fb.error ? null : fb.data;
       const off = await db.from("app_config").select("value").eq("key", "off_mask").maybeSingle();
       const gone = await db.from("app_config").select("value").eq("key", "deleted_accounts").maybeSingle();
-      return reply({ deleted_accounts: gone.error ? null : Number(gone.data?.value ?? 0), off_mask: off.error ? null : Number(off.data?.value ?? 0), feedback, q, visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
+      const min = await db.from("app_config").select("value").eq("key", "min_build").maybeSingle();
+      return reply({ min_build: min.error ? null : Number(min.data?.value ?? 0), deleted_accounts: gone.error ? null : Number(gone.data?.value ?? 0), off_mask: off.error ? null : Number(off.data?.value ?? 0), feedback, q, visitors, users, page, perPage, stats: siteResult.data || [], app_stats: appResult.data || [], app_summary: appSummaryResult.data || [], account_stats }, 200, origin);
     }
 
     const body = await req.json();
@@ -154,6 +155,11 @@ Deno.serve(async (req) => {
 
     if (body?.action === "set_off" && Number.isInteger(body.mask) && body.mask >= 0 && body.mask < 16) {
       const { error } = await db.from("app_config").upsert({ key: "off_mask", value: body.mask });
+      return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
+    }
+
+    if (body?.action === "force_update" && Number.isInteger(body.build) && body.build >= 0 && body.build < 1000000) {
+      const { error } = await db.from("app_config").upsert({ key: "min_build", value: body.build });
       return error ? reply({ error: "support_unavailable" }, 500, origin) : reply({ ok: true }, 200, origin);
     }
 

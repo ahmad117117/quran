@@ -2,7 +2,7 @@ import { isBehind, isCoherent, gate } from "./follow.js";
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { createMap } from "./hmap.js";
-import { liveUpdate, appReady } from "./update.js";
+import { liveUpdate, otaStaged, applyOta, appReady } from "./update.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
@@ -99,7 +99,7 @@ const STR = {
     language: "اللغة", theme: "المظهر", themeAuto: "تلقائي", themeLight: "فاتح", themeDark: "داكن",
     textSize: "حجم الخط",
     resumeAt: (s, a) => `متابعة: ${s} · آية ${a}`,
-    rangeFrom: "من آية", rangeTo: "إلى آية", markHere: "علّم هون", autoNext: "قلب الصفحة تلقائياً", autoNextOn: "لما تخلّص الصفحة بننتقل للتالية لحالنا. انتظر الإشارة وكمّل.", autoNextOff: "الانتقال التلقائي مطفي",
+    rangeFrom: "من آية", rangeTo: "إلى آية", markHere: "علّم هون", forceTitle: "لازم تحدّث التطبيق", forceText: "في إصدار جديد ضروري. حدّث حتى تقدر تكمّل.", autoNext: "قلب الصفحة تلقائياً", autoNextOn: "لما تخلّص الصفحة بننتقل للتالية لحالنا. انتظر الإشارة وكمّل.", autoNextOff: "الانتقال التلقائي مطفي",
     rangeStatus: (a, b) => `النطاق: من ${a} إلى ${b} — اضغط المايك أو ▶`,
     marked: (a) => `تم وضع علامة القراءة عند الآية ${a} 🔖`, unmarked: "تمت إزالة العلامة",
     autoMark: "علامة القراءة التلقائية", autoMarkHint: "بتنحط لحالها عند آخر آية وصلت لها لما توقف التسميع أو الاستماع",
@@ -195,7 +195,7 @@ const STR = {
     language: "Language", theme: "Appearance", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark",
     textSize: "Text size",
     resumeAt: (s, a) => `Continue: ${s} · ayah ${a}`,
-    rangeFrom: "From ayah", rangeTo: "To ayah", markHere: "Bookmark", autoNext: "Auto page turn", autoNextOn: "Moves to the next page when you finish. Wait for the signal, then continue.", autoNextOff: "Auto page turn is off",
+    rangeFrom: "From ayah", rangeTo: "To ayah", markHere: "Bookmark", forceTitle: "Update required", forceText: "A required new version is available. Update to continue.", autoNext: "Auto page turn", autoNextOn: "Moves to the next page when you finish. Wait for the signal, then continue.", autoNextOff: "Auto page turn is off",
     rangeStatus: (a, b) => `Range: ${a} to ${b} — tap the mic or ▶`,
     marked: (a) => `Reading bookmark set at ayah ${a} 🔖`, unmarked: "Bookmark removed",
     autoMark: "Automatic reading bookmark", autoMarkHint: "Placed at the last ayah you reached when you stop reciting or listening",
@@ -408,6 +408,7 @@ async function loadAdminData() {
 
     void inbox.load();
     renderAdminFlags(data.off_mask);
+    renderForce(data.min_build);
     const account = data.account_stats || {};
     const accountBox = $("adminStats");
     accountBox.replaceChildren();
@@ -568,6 +569,28 @@ function renderAdminFlags(mask) {
     return row;
   }));
 }
+function renderForce(value) {
+  const ready = Number.isInteger(value);
+  $("forceOn").disabled = $("forceOff").disabled = !ready;
+  $("forceState").textContent = !ready ? "انشر وظيفتي admin-api و track-event أولاً." : value > 0 ? `الإجبار شغّال: كل نسخة أقدم من ${value} لازم تحدّث.` : "الإجبار مطفي.";
+}
+async function setForce(build) {
+  await adminRequest("", { method: "POST", body: JSON.stringify({ action: "force_update", build }) });
+  renderForce(build);
+}
+$("forceOn").addEventListener("click", async () => {
+  try {
+    // الأصغر بين المنصتين، حتى ما نقفل منصة ما إلها إصدار بهالرقم
+    const build = Math.min(await publishedBuild("android"), await publishedBuild("windows"));
+    if (!build) throw new Error("ما قدرت أعرف آخر إصدار منشور.");
+    if (!confirm(`رح تنقفل كل النسخ الأقدم من ${build} لحد ما تحدّث. متأكد؟`)) return;
+    await setForce(build);
+    adminMsg("انطلب التحديث من الجميع.", "ok");
+  } catch (e) { adminMsg(e.message, "error"); }
+});
+$("forceOff").addEventListener("click", async () => {
+  try { await setForce(0); adminMsg("انلغى الإجبار.", "ok"); } catch (e) { adminMsg(e.message, "error"); }
+});
 const inbox = createInbox({ request: adminRequest, root: $("adminInbox") });
 $("adminAskRate").addEventListener("click", async () => {
   if (!confirm("رح تطلع رسالة التقييم لكل المستخدمين مرة وحدة. متأكد؟")) return;
@@ -3296,26 +3319,51 @@ async function openSite(url) {
   try { await Browser.open({ url }); }
   catch { try { location.href = url; } catch { window.open(url, "_blank"); } }
 }
+// آخر إصدار منشور لهالمنصة (ملف صغير بجانب الـ apk/exe، مو GitHub: عشان يشتغل بسوريا بدون VPN)
+async function publishedBuild(platform = isDesktop ? "windows" : "android") {
+  const r = await fetch(`${__DL_BASE__}/${platform}.json`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error("manifest");
+  return Number((await r.json()).build) || 0;
+}
+const startUpdate = () => (otaStaged() ? applyOta() : openSite(__SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`));
+let barClosed = false;   // ✕ بتخفي الشريط لحد الفتحة الجاية
+$("updateBtn").onclick = startUpdate;
+$("updateClose").onclick = () => { barClosed = true; $("update").hidden = true; };
+$("forceBtn").onclick = startUpdate;
+// الإجبار من لوحة الإدارة: واجهة كاملة ما بتتسكّر، لكل نسخة أقدم من min_build
+function showForceUpdate(on) {
+  const wall = $("forceUpdate");
+  if (wall.hidden !== on) return;
+  wall.hidden = !on;
+  for (const el of document.body.children) if (el !== wall && el.tagName !== "SCRIPT") el.inert = on;
+  document.documentElement.classList.toggle("forced", on);
+  if (on) { if (run) void finish(); else pendingStart?.cancel(); stopPlay(); sabrAbort(); }
+}
+async function minBuild() {
+  try {
+    const r = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "version" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const res = await r.json();
+    if (r.ok && Number.isInteger(res.min_build)) store.set("minBuild", String(res.min_build));
+  } catch {}
+  return Number(store.get("minBuild")) || 0;   // بدون نت: منضل على آخر قرار وصلنا
+}
 async function checkUpdate() {
   if (!__DL_BASE__ || __BUILD__ === "0") return;
-  try {
-    if (window.Capacitor?.getPlatform?.() === "android" && await liveUpdate(__DL_BASE__, __BUILD__)) return;
-    // ملف صغير بينشره Render بجانب الـ apk/exe (مو GitHub: عشان يشتغل بسوريا بدون VPN)
-    const r = await fetch(`${__DL_BASE__}/${isDesktop ? "windows" : "android"}.json`, { cache: "no-store" });
-    if (!r.ok) return;
-    const m = await r.json();
-    if (!(Number(m.build) > Number(__BUILD__))) return;
-    if (isDesktop) {
-      const [seenOn, since] = (store.get("updSeen") || "").split(":");
-      if (seenOn !== __BUILD__) { store.set("updSeen", `${__BUILD__}:${Date.now()}`); return; }
-      if (Date.now() - Number(since) < 3 * 864e5) return;
-    }
-    const site = __SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`;
-    $("update").hidden = false;
-    // الشريط معلوماتي فقط؛ لا يبدأ التحديث إلا من زر "حدّث".
-    $("updateBtn").onclick = () => openSite(site);
-  } catch {}
+  if (window.Capacitor?.getPlatform?.() === "android") void liveUpdate(__DL_BASE__, __BUILD__);
+  const forced = minBuild();
+  let latest = Number(store.get("latestBuild")) || 0;
+  try { latest = await publishedBuild(); store.set("latestBuild", String(latest)); } catch {}
+  const newer = latest > Number(__BUILD__);
+  $("update").hidden = !newer || barClosed;
+  // ما منقفل التطبيق إلا إذا في فعلاً إصدار أحدث ينزّله
+  showForceUpdate(newer && (await forced) > Number(__BUILD__));
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void checkUpdate(); });
 checkUpdate();
 flags.refresh();
 const diedLoading = store.get("engineLoading") === "1";
