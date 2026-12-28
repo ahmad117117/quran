@@ -1,6 +1,10 @@
 // قياس كاشف التشكيل بلا متصفح: قرّاء متقنين.
 // FP = علامة على كلمة صحيحة (ظلم). TP = علامة على كلمة غيّرنا "المكتوب" تبعها (حركة/حرف/شدة) فصار صوت القارئ غلط بالنسبة إلها.
 import { createTilawa } from "@tilawa/core/node";
+import * as ort from "onnxruntime-node";
+import { createWordVerifier } from "../node_modules/@tilawa/core/dist/runtime/word-verifier.js";
+import { ortBackend } from "../node_modules/@tilawa/core/dist/runtime/ort.js";
+import { MODEL_REGISTRY } from "../node_modules/@tilawa/core/dist/registry.js";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { withDoubleCheck } from "../src/double-check.js";
@@ -36,9 +40,10 @@ async function audio(n) {
   throw new Error(`ما نزل صوت ${n}`);
 }
 
-const tilawa = await createTilawa({ tier: process.env.TIER || "lite" });
-const verifier = tilawa.model.wordVerifier;
-if (!verifier) throw new Error("كاشف التشكيل ما تحمّل");
+const spec = MODEL_REGISTRY.verifier;
+const got = await fetch(spec.base + spec.file);
+if (!got.ok) throw new Error(`كاشف التشكيل ما نزل: ${got.status}`);
+const verifier = createWordVerifier(spec, await ortBackend(ort, new Uint8Array(await got.arrayBuffer()), "onnxruntime-node", { executionProviders: ["cpu"] }));
 const run = verifier.backend.run.bind(verifier.backend);
 const cache = new Map();   // نفس المقطع مع أكتر من إعداد: منشغّل الشبكة مرة وحدة
 verifier.backend.run = async (feeds) => {
@@ -53,6 +58,8 @@ const plain = verifier.verifyWord.bind(verifier);
 const fake = { model: { wordVerifier: { verifyWord: plain } } };
 withDoubleCheck(fake);
 const checked = fake.model.wordVerifier.verifyWord;
+let hook = plain;
+const tilawa = await createTilawa({ tier: process.env.TIER || "lite", wordVerifier: { spec, backend: verifier.backend, release: async () => {}, verifyWord: (...args) => hook(...args) } });
 
 const SWAP = { "س": "ص", "ص": "س", "ت": "ط", "ط": "ت", "ذ": "ز", "ز": "ذ", "ه": "ح", "ح": "ه", "ق": "ك", "ك": "ق", "د": "ض", "ض": "د", "ث": "س", "ع": "ء" };
 const VOWEL = { a: "i", i: "u", u: "a" };
@@ -84,18 +91,20 @@ function mutate(index, wi) {
 }
 const family = { vowel: (c) => c === "short_vowel", letter: (c) => c.startsWith("consonant_"), shadda: (c) => c === "missing_shadda" };
 
-const score = Object.fromEntries(Object.keys(CONFIGS).map((k) => [k, { fp: {}, tp: { vowel: 0, letter: 0, shadda: 0 } }]));
+const score = Object.fromEntries(Object.keys(CONFIGS).flatMap((k) => [k, k + "+dc"]).map((k) => [k, { fp: {}, tp: { vowel: 0, letter: 0, shadda: 0 } }]));
 const tried = { vowel: 0, letter: 0, shadda: 0 };
 let words = 0;
-verifier.verifyWord = async (site, slice, frames, index, cfg) => {
+hook = async (site, slice, frames, index, cfg) => {
   cache.clear();
   words++;
   const m = mutate(index, site.wi);
   if (m) tried[m.type]++;
-  for (const [name, c] of Object.entries(CONFIGS)) {
-    const sure = (list) => list.filter((j) => j.judgment.state === "confirmed" && CLASSES.includes(j.judgment.errorClass));
-    for (const j of sure(await checked(site, slice, frames, index, c))) score[name].fp[j.judgment.errorClass] = (score[name].fp[j.judgment.errorClass] || 0) + 1;
-    if (m && sure(await checked({ ...site, isExactForm: () => false }, slice, frames, m.index, c)).some((j) => family[m.type](j.judgment.errorClass))) score[name].tp[m.type]++;
+  const sure = (list) => list.filter((j) => j.judgment.state === "confirmed" && CLASSES.includes(j.judgment.errorClass));
+  for (const [key, c] of Object.entries(CONFIGS)) {
+    for (const [name, verify] of [[key, plain], [key + "+dc", checked]]) {
+      for (const j of sure(await verify(site, slice, frames, index, c))) score[name].fp[j.judgment.errorClass] = (score[name].fp[j.judgment.errorClass] || 0) + 1;
+      if (m && sure(await verify({ ...site, isExactForm: () => false }, slice, frames, m.index, c)).some((j) => family[m.type](j.judgment.errorClass))) score[name].tp[m.type]++;
+    }
   }
   return [];
 };
