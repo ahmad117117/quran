@@ -538,7 +538,9 @@ select.speed { padding:8px 10px; border:1px solid var(--line); border-radius:12p
 @media (max-width:430px) {
   header#top { gap:6px; padding-inline:8px; }
   header#top #hlogo { display:none; }
-  header#top #support { padding:5px 8px; font-size:12px; }
+  header#top #support { width:42px; height:42px; padding:0; justify-content:center; }
+  header#top #support span { display:none; }
   #streakTop { padding:5px 8px; }
 }
-@media (max-width:430px) { header#top #support:has(~ #hide:not([hidden])) { display:none; } header#top:has(#hide:not([hidden])) #streakTop { margin-inline-start:auto; } }
+#support { display:flex; align-items:center; gap:5px; flex:none; }
+#support svg { width:20px; height:20px; }
