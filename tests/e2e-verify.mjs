@@ -41,7 +41,7 @@ async function audio(n) {
 }
 
 const spec = MODEL_REGISTRY.verifier;
-const got = await fetch(spec.base + spec.file);
+const got = await fetch("https://tilawa.dev/v3/" + spec.base + spec.file);
 if (!got.ok) throw new Error(`كاشف التشكيل ما نزل: ${got.status}`);
 const verifier = createWordVerifier(spec, await ortBackend(ort, new Uint8Array(await got.arrayBuffer()), "onnxruntime-node", { executionProviders: ["cpu"] }));
 const run = verifier.backend.run.bind(verifier.backend);
@@ -59,7 +59,7 @@ const fake = { model: { wordVerifier: { verifyWord: plain } } };
 withDoubleCheck(fake);
 const checked = fake.model.wordVerifier.verifyWord;
 let hook = plain;
-const tilawa = await createTilawa({ tier: process.env.TIER || "lite", wordVerifier: { spec, backend: verifier.backend, release: async () => {}, verifyWord: (...args) => hook(...args) } });
+const tilawa = await createTilawa({ tier: process.env.TIER || "lite", telemetry: false, wordVerifier: { spec, backend: verifier.backend, release: async () => {}, verifyWord: (...args) => hook(...args) } });
 
 const SWAP = { "س": "ص", "ص": "س", "ت": "ط", "ط": "ت", "ذ": "ز", "ز": "ذ", "ه": "ح", "ح": "ه", "ق": "ك", "ك": "ق", "د": "ض", "ض": "د", "ث": "س", "ع": "ء" };
 const VOWEL = { a: "i", i: "u", u: "a" };

@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
-      - run: npm i --no-save onnxruntime-node@$(node -p "require('./node_modules/onnxruntime-web/package.json').version")
+      - run: npm i --no-save --ignore-scripts onnxruntime-node@$(node -p "require('./node_modules/onnxruntime-web/package.json').version")
       - run: node scripts/build.mjs --no-model
       - run: node tests/e2e-verify.mjs
         env: { RECITER: "${{ matrix.reciter }}" }
