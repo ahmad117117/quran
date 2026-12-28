@@ -34,6 +34,13 @@ Deno.serve(async (req) => {
     const version = /^[0-9.]{1,20}$/.test(rawVersion) ? rawVersion : "unknown";
     const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
+    // أقل إصدار مسموح (من لوحة الإدارة). بدون تسجيل دخول، لأنه لازم يوصل لكل نسخة أول ما تفتح
+    if (scope === "version") {
+      const min = await db.from("app_config").select("value").eq("key", "min_build").maybeSingle();
+      if (min.error) return reply({ error: "not_ready" }, 500, origin);
+      return reply({ ok: true, min_build: Number(min.data?.value ?? 0) }, 200, origin);
+    }
+
     // ملاحظة أو تقييم من داخل التطبيق: لازم تسجيل دخول، وبحد أقصى 5 من كل نوع باليوم
     if (scope === "feedback") {
       const kind = body?.kind;

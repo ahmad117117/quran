@@ -2,11 +2,12 @@ import { isBehind, isCoherent, gate, skippedWords, clipStart } from "./follow.js
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { createMap } from "./hmap.js";
-import { liveUpdate, appReady } from "./update.js";
+import { liveUpdate, otaStaged, applyOta, appReady } from "./update.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
 import { createFeedback } from "./feedback.js";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web"; 
+import { withDoubleCheck } from "./double-check.js"; 
 import { Browser } from "@capacitor/browser";
 import { Share } from "@capacitor/share";
 import * as A from "./auth.js";
@@ -59,7 +60,7 @@ const STR = {
     errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الشدة والغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
     tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
     more: "عرض المزيد", myMistakes: "كل أخطائي", errMem: "خطأ حفظ", errMemWrong: "قلت الكلمة غلط", errOmitted: "نسيت الكلمة", errAdded: "زدت كلام هون", errSkipped: "نطّيت الكلمة", tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
     tashLvlHint: "«حاد» بيلقط أخطاء أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» بينهم. غيّر وجرّب بقراءتك.", navShare: "مشاركة التطبيق",
@@ -99,7 +100,7 @@ const STR = {
     language: "اللغة", theme: "المظهر", themeAuto: "تلقائي", themeLight: "فاتح", themeDark: "داكن",
     textSize: "حجم الخط",
     resumeAt: (s, a) => `متابعة: ${s} · آية ${a}`,
-    rangeFrom: "من آية", rangeTo: "إلى آية", markHere: "علّم هون",
+    rangeFrom: "من آية", rangeTo: "إلى آية", markHere: "علّم هون", forceTitle: "لازم تحدّث التطبيق", forceText: "في إصدار جديد ضروري. حدّث حتى تقدر تكمّل.", autoNext: "قلب الصفحة تلقائياً", autoNextOn: "لما تخلّص الصفحة بننتقل للتالية لحالنا. انتظر الإشارة وكمّل.", autoNextOff: "الانتقال التلقائي مطفي",
     rangeStatus: (a, b) => `النطاق: من ${a} إلى ${b} — اضغط المايك أو ▶`,
     marked: (a) => `تم وضع علامة القراءة عند الآية ${a} 🔖`, unmarked: "تمت إزالة العلامة",
     autoMark: "علامة القراءة التلقائية", autoMarkHint: "بتنحط لحالها عند آخر آية وصلت لها لما توقف التسميع أو الاستماع",
@@ -156,7 +157,7 @@ const STR = {
     errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda, madd and look-alike letters. “Tajweed” adds ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, madd and look-alike letters. “Tajweed” adds shadda, ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
     tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
     more: "Show more", myMistakes: "All my mistakes", errMem: "Memorization mistake", errMemWrong: "Wrong word", errOmitted: "Word left out", errAdded: "Extra words here", errSkipped: "Word skipped", tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
     tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” sits in between. Try them with your recitation.", navShare: "Share the app",
@@ -195,7 +196,7 @@ const STR = {
     language: "Language", theme: "Appearance", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark",
     textSize: "Text size",
     resumeAt: (s, a) => `Continue: ${s} · ayah ${a}`,
-    rangeFrom: "From ayah", rangeTo: "To ayah", markHere: "Bookmark",
+    rangeFrom: "From ayah", rangeTo: "To ayah", markHere: "Bookmark", forceTitle: "Update required", forceText: "A required new version is available. Update to continue.", autoNext: "Auto page turn", autoNextOn: "Moves to the next page when you finish. Wait for the signal, then continue.", autoNextOff: "Auto page turn is off",
     rangeStatus: (a, b) => `Range: ${a} to ${b} — tap the mic or ▶`,
     marked: (a) => `Reading bookmark set at ayah ${a} 🔖`, unmarked: "Bookmark removed",
     autoMark: "Automatic reading bookmark", autoMarkHint: "Placed at the last ayah you reached when you stop reciting or listening",
@@ -408,6 +409,7 @@ async function loadAdminData() {
 
     void inbox.load();
     renderAdminFlags(data.off_mask);
+    renderForce(data.min_build);
     const account = data.account_stats || {};
     const accountBox = $("adminStats");
     accountBox.replaceChildren();
@@ -568,6 +570,28 @@ function renderAdminFlags(mask) {
     return row;
   }));
 }
+function renderForce(value) {
+  const ready = Number.isInteger(value);
+  $("forceOn").disabled = $("forceOff").disabled = !ready;
+  $("forceState").textContent = !ready ? "انشر وظيفتي admin-api و track-event أولاً." : value > 0 ? `الإجبار شغّال: كل نسخة أقدم من ${value} لازم تحدّث.` : "الإجبار مطفي.";
+}
+async function setForce(build) {
+  await adminRequest("", { method: "POST", body: JSON.stringify({ action: "force_update", build }) });
+  renderForce(build);
+}
+$("forceOn").addEventListener("click", async () => {
+  try {
+    // الأصغر بين المنصتين، حتى ما نقفل منصة ما إلها إصدار بهالرقم
+    const build = Math.min(await publishedBuild("android"), await publishedBuild("windows"));
+    if (!build) throw new Error("ما قدرت أعرف آخر إصدار منشور.");
+    if (!confirm(`رح تنقفل كل النسخ الأقدم من ${build} لحد ما تحدّث. متأكد؟`)) return;
+    await setForce(build);
+    adminMsg("انطلب التحديث من الجميع.", "ok");
+  } catch (e) { adminMsg(e.message, "error"); }
+});
+$("forceOff").addEventListener("click", async () => {
+  try { await setForce(0); adminMsg("انلغى الإجبار.", "ok"); } catch (e) { adminMsg(e.message, "error"); }
+});
 const inbox = createInbox({ request: adminRequest, root: $("adminInbox") });
 $("adminAskRate").addEventListener("click", async () => {
   if (!confirm("رح تطلع رسالة التقييم لكل المستخدمين مرة وحدة. متأكد؟")) return;
@@ -700,6 +724,7 @@ function renderReader() {
     box.append(end, " ");
   }
   fillRange(from, to);
+  paintAutoNext();
   setStatus(t("idle"));
   refreshDlBtn();
   if (jump != null) {
@@ -713,9 +738,36 @@ function renderReader() {
 }
 
 const wordEl = (r) => $("text").querySelector(`[data-k="${key(r)}"]`);
+
+/* ---------- متابعة القارئ أثناء التسميع ---------- */
+// الكلمة اللي عم تنقرا بتضل بنص المساحة الظاهرة (بين العنوان وشريط الأزرار السفلي)
+function centerWord(el) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const top = $("top").getBoundingClientRect().bottom, bottom = $("bar").getBoundingClientRect().top;
+  const d = (r.top + r.bottom) / 2 - (top + bottom) / 2;
+  if (Math.abs(d) > r.height / 2) scrollBy({ top: d, behavior: "smooth" });   // بس لما ينزل السطر، بدون رجفة مع كل كلمة
+}
+// أثناء التسميع منضيف فراغ فوق وتحت، حتى أول سطر وآخر سطر كمان يوصلوا لنص الصفحة
+function setReciting(on) {
+  if (document.body.classList.contains("reciting") === on) return;
+  const anchor = $("text").querySelector(".cur") || $("text").querySelector(".w:not(.out)");
+  const before = anchor?.getBoundingClientRect().top;
+  document.body.classList.toggle("reciting", on);
+  if (anchor) scrollBy(0, anchor.getBoundingClientRect().top - before);   // النص ما بينط من مكانه
+}
+// الانتقال التلقائي للصفحة التالية: اختياري، وبس بعرض الصفحات ولما المقطع بيوصل لآخر الصفحة
+const autoNext = () => store.get("autonext") === "1";
+const canAdvance = () => autoNext() && view?.type === "p" && view.n < 604 && rng.to === viewRange()[1] - 1;
+function paintAutoNext() {
+  const b = $("autoNextBtn");
+  b.hidden = view?.type !== "p";
+  b.classList.toggle("on", autoNext());
+  b.setAttribute("aria-pressed", String(autoNext()));
+}
 const setStatus = (x) => {
   $("status").textContent = x;
-  $("moreBtn").hidden = !$("text").querySelector(".w.bad, .w.tash");
+  $("moreBtn").hidden = !(carried?.items.length || $("text").querySelector(".w.bad, .w.tash"));
 };
 
 /* ---------- نطاق الاستماع والتسميع (من آية إلى آية) ---------- */
@@ -926,7 +978,7 @@ function loadEngine() {
       ...(compatOn() ? { wordVerifier: false } : {}),
       telemetry: false,
       signal: controller.signal,
-    });
+    }).then(withDoubleCheck);
   };
   const attempt = make(useProxy).catch(async (firstError) => {
     if (controller.signal.aborted) {
@@ -1084,6 +1136,7 @@ async function start() {
   stopPlay();
   review.close(); closeMistakes();
   hideResult();
+  carried = null;
   busy = true;
   lockRange();
   segments = rangeSegments();
@@ -1160,17 +1213,17 @@ const tashMode = () => (compatOn() || flags.off("tashkeel") ? "off" : tajweedOn(
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // عتبات متحفّظة: ما منعلن خطأ تشكيل أو تجويد إلا لما المحرك يكون واثق. ما بتأثر على السرعة.
 const TASH = {
-  slipNeed: 7.5,           // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
+  slipNeed: 6,             // الافتراضي 5: كم لازم الصوت المسموع يتفوّق على المكتوب
   minConf: 0.85,           // الافتراضي 0.75
   agreeShare: 0.6,         // الافتراضي 0.5: الفحصين لازم يتفقوا أكتر قبل ما نعلن خطأ
-  gemProbBelow: 0.04,      // الشدة، الافتراضي 0.25: ما منقول "الشدة ناقصة" إلا لما تكون ناقصة بوضوح
-  gemRatioBelow: 0.7,      // الافتراضي 0.85
+  gemProbBelow: 0.18,      // الشدة، الافتراضي 0.25: ما منقول "الشدة ناقصة" إلا لما تكون ناقصة بوضوح
+  gemRatioBelow: 0.78,     // الافتراضي 0.85
   articulatoryBelow: 0.08, // غنة/قلقلة/تفخيم، الافتراضي 0.2: الأقل = أخطاء أقل
   // المد القصير بينحسب بس إذا قصير بوضوح، والعارض للسكون (5) جائز قصره فما منحكم عليه
   maddShortByClass: { 3: 1.6, 4: 2.5, 5: 0, 7: 1.6 },
 };
 // حدّة الكشف: "عادي" هي العتبات المتحفّظة فوق (الافتراضي)، "حاد" بيلقط أكثر، "هادي" بيحكم بس لما يكون متأكد
-const TASH_LVL = { sharp: { slipNeed: 5, minConf: 0.75 }, normal: TASH, calm: { ...TASH, slipNeed: 9, gemProbBelow: 0.02 } };
+const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { ...TASH, slipNeed: 7.5 } };
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 // حروف صعبة على القارئ (لثغة مثلاً): ما منحاسبه عليها
 const HARD = { "ر": "رغويلء", "س": "سثشص", "ص": "صسث", "ذ": "ذدزظ", "ث": "ثسفت", "ق": "قكءغ", "غ": "غرخ", "ظ": "ظزذض", "ض": "ضدظ" };
@@ -1196,9 +1249,11 @@ const TASH_OPTS = [
 ];
 const tashSkip = () => { try { return new Set(JSON.parse(store.get("tashskip")) ?? ["aarid", "tafkheem", "ghunna"]); } catch { return new Set(["aarid", "tafkheem", "ghunna"]); } };
 function pronPolicy(full) {
-  const off = tashSkip(), level = TASH_LVL[tashLevel()];
+  const off = tashSkip();
+  const level = TASH_LVL[tashLevel()];
   const group = (c) => c.startsWith("consonant_") ? "letters" : c === "short_vowel" || c === "missing_shadda" ? "harakat" : c;
-  const classes = [...PRON.letters, ...(full ? ["ghunna", "qalqalah", "tafkheem"] : [])].filter((c) => !off.has(group(c)));
+  // الشدة من ضمن التجويد: بدونه ما منحاسب عليها
+  const classes = [...PRON.letters, ...(full ? ["ghunna", "qalqalah", "tafkheem"] : [])].filter((c) => (full || c !== "missing_shadda") && !off.has(group(c)));
   const by = { ...level.maddShortByClass };
   if (off.has("muttasil")) by[3] = by[7] = null;
   if (off.has("lazim")) by[4] = null;
@@ -1357,7 +1412,7 @@ function watchSurah(tilawa, me, seg) {
   } catch (err) { console.warn("[watch] surah watcher unavailable", err); }
 }
 
-async function listen(tilawa, index, fromAyah, mistakes, prepared) {
+async function listen(tilawa, index, fromAyah, mistakes, prepared, keepClips = false) {
   const seg = segments[index];
   const session = tilawa.startMemorization(
     { surah: seg.surah, fromAyah, toAyah: seg.toAyah },
@@ -1366,7 +1421,7 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
   const me = { session, index, mistakes, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
-  if (!mistakes.size) clips.clear();
+  if (!mistakes.size && !keepClips) clips.clear();
   const rec = { parts: [], len: 0, words: new Map() };   // words: امتى وصل لكل كلمة
   const offRec = session.onAudio((a) => {
     if (rec.len > 10 * 60 * 16000) return;   // حد 10 دقايق
@@ -1453,10 +1508,10 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
         for (const x of $("text").querySelectorAll(".w.peek")) x.classList.remove("peek");
         if (peekOn()) for (const x of me.words.slice(at, at + 2)) x.classList.add("peek");
       }
-      const r = el.getBoundingClientRect();
-      if (r.top < innerHeight * 0.25 || r.bottom > innerHeight * 0.7) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      centerWord(el);
       if (w.ayah === seg.toAyah && w.word === lastAyah.words.length && !me.timer)
-        me.timer = setTimeout(() => finish(me, true), 2500);
+        // مع الانتقال التلقائي منقصّر الانتظار، حتى ما يسبق القارئ الصفحة الجديدة
+        me.timer = setTimeout(() => finish(me, true), index + 1 >= segments.length && canAdvance() ? 1200 : 2500);
     } else if (e.type === "checker") {
       if (!inSeg(e.location, seg, fromAyah)) return;
       const el = wordEl(e.location);
@@ -1516,6 +1571,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared) {
   if (run !== me) return me.mic.stop();
   lockRange();
   $("mic").classList.add("on");
+  setReciting(true);
+  if (index === 0) centerWord($("text").querySelector(`.w[data-x="${rng.from}"]`));
   setStatus(me.errMode === "end" ? t("listeningEnd") : t("listening", num(mistakes.size)));
   if (tashMode() !== "off" && !hasVerifier(tilawa)) { console.warn("[tash] word verifier not loaded; pronunciation check disabled"); setStatus(t("tashNoVerifier")); }
   navigator.wakeLock?.request("screen").then((l) => { me.lock = l; }, () => {});
@@ -1551,6 +1608,8 @@ async function finish(me = run, completed = false) {
   try {
     try { await me.lock?.release?.(); } catch {}
     try { await me.mic?.stop?.(); } catch {}
+    const advance = completed && me.index + 1 >= segments.length && me.viewHash === viewHash() && canAdvance();
+    if (!advance && !(completed && me.index + 1 < segments.length)) setReciting(false);
     if (me.errMode === "end") await new Promise((r) => setTimeout(r, 300));   // نستنى آخر قرارات المحرك قبل ما نعرض الأخطاء
     try { flushDeferred(me); } catch {}
     try { hmap.add(ayat, readerMistakes().map((m) => m.i)); } catch {}
@@ -1564,14 +1623,31 @@ async function finish(me = run, completed = false) {
         return;
       } catch (e) { setStatus(t("err", e?.message || e)); }
     }
-    const tn = me.tash?.size || 0;
-    setStatus((me.mistakes.size ? t("doneMistakes", num(me.mistakes.size)) : t("doneClean")) + (tn ? ` · ${t("tashCount", num(tn))}` : ""));
+    if (advance && location.hash === me.viewHash) {
+      carried = withCurrentPage(carried);   // أخطاء هالصفحة بتضل بالنتيجة النهائية والمراجعة
+      wird.add(ayat);
+      try {
+        await new Promise((resolve) => {
+          addEventListener("hashchange", resolve, { once: true });   // بعد ما route() يرسم الصفحة الجديدة
+          location.replace(`#/p/${view.n + 1}`);
+        });
+        segments = rangeSegments();
+        await listen(await loadEngine(), 0, segments[0].fromAyah, new Map(), undefined, true);
+        navigator.vibrate?.(60);
+        tone(1320, 0.1, 0, 0.25, "sine");   // إشارة: الصفحة الجديدة جاهزة وعم نسمعك
+      } catch (e) { setStatus(t("err", e?.message || e)); }
+      return;
+    }
+    const tn = (me.tash?.size || 0) + (carried?.tash || 0);
+    const bn = me.mistakes.size + (carried?.bad || 0);
+    setStatus((bn ? t("doneMistakes", num(bn)) : t("doneClean")) + (tn ? ` · ${t("tashCount", num(tn))}` : ""));
     wird.add(ayat);
     if (location.hash === me.viewHash) showResult();
   } finally {
     finishing = false;
-    if (!run) $("mic").classList.remove("on");
+    if (!run) { $("mic").classList.remove("on"); setReciting(false); }
     lockRange();
+    if (run && location.hash !== run.viewHash) void finish();   // القارئ غيّر الشاشة أثناء الانتقال
   }
 }
 
@@ -1871,9 +1947,20 @@ const MEM_LABEL = { wrong_word: "errMemWrong", omitted_word: "errOmitted", added
 
 // "عرض المزيد": كل الأخطاء بقائمة وحدة، كل كلمة وشو غلطها
 function closeMistakes() { $("mistakes")?.remove(); }
+let carried = null;   // حصيلة الصفحات السابقة بنفس جلسة التسميع (مع الانتقال التلقائي)
+const pageStats = () => ({
+  total: $("text").querySelectorAll(".w.shown, .w.bad, .w.tash").length,
+  bad: $("text").querySelectorAll(".w.bad").length,
+  tash: $("text").querySelectorAll(".w.tash:not(.bad)").length,
+});
+const allMistakes = () => [...(carried?.items || []), ...readerMistakes()];
+function withCurrentPage(prev) {
+  const s = pageStats();
+  return { items: [...(prev?.items || []), ...readerMistakes()], total: (prev?.total || 0) + s.total, bad: (prev?.bad || 0) + s.bad, tash: (prev?.tash || 0) + s.tash };
+}
 function showMistakes() {
   closeMistakes();
-  const list = readerMistakes();
+  const list = allMistakes();
   if (!list.length) return;
   const box = document.createElement("div");
   box.id = "mistakes";
@@ -1903,10 +1990,11 @@ $("moreBtn").addEventListener("click", showMistakes);
 
 function showResult() {
   hideResult();
-  const total = $("text").querySelectorAll(".w.shown, .w.bad, .w.tash").length;
+  const s = pageStats();
+  const total = s.total + (carried?.total || 0);
   if (!total) return;
-  const bad = $("text").querySelectorAll(".w.bad").length;
-  const tash = $("text").querySelectorAll(".w.tash:not(.bad)").length;
+  const bad = s.bad + (carried?.bad || 0);
+  const tash = s.tash + (carried?.tash || 0);
   // العلامة: نسبة الكلمات الصحيحة من اللي قرأته (خطأ التشكيل بنص غلطة)
   const score = Math.max(0, Math.floor(100 * (total - bad - tash / 2) / total));
   const d = document.createElement("div");
@@ -1921,7 +2009,8 @@ function showResult() {
   d.querySelector(".tr-info small").textContent = `أخطاء الحفظ: ${num(bad)} · التشكيل: ${num(tash)} · الكلمات: ${num(total)}`;
   const go = d.querySelector(".tr-go");
   go.hidden = !(bad || tash);
-  go.onclick = () => review.open(readerMistakes());
+  const items = allMistakes();
+  go.onclick = () => review.open(items);
   d.querySelector(".tr-x").onclick = hideResult;
   $("bar").prepend(d);
 }
@@ -2272,7 +2361,8 @@ function buildSegs() {
       setStatus(run ? t("sensNext") : t("sensSaved"));
     };
     l.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 0";
-    l.append(c, lang === "ar" ? ar : en);
+    const harakatOnly = id === "harakat" && !tajweedOn();
+    l.append(c, harakatOnly ? (lang === "ar" ? "الحركات" : "Vowels") : lang === "ar" ? ar : en);
     return l;
   }));
   seg($("segTajweed"), [["off", lang === "ar" ? "مطفي" : "Off"], ["on", lang === "ar" ? "شغّال" : "On"]], tajweedOn() ? "on" : "off", (v) => {
@@ -2345,6 +2435,11 @@ $("hide").onclick = () => {
 };
 $("rFrom").onchange = () => onRangeChange("from");
 $("rTo").onchange = () => onRangeChange("to");
+$("autoNextBtn").onclick = () => {
+  store.set("autonext", autoNext() ? "0" : "1");
+  paintAutoNext();
+  setStatus(t(autoNext() ? "autoNextOn" : "autoNextOff"));
+};
 $("markBtn").onclick = () => {
   if (!view) return;
   const i = rng.from, m = getMark();
@@ -2369,7 +2464,7 @@ document.querySelectorAll("#tabs button").forEach((b) => { b.onclick = () => { t
 document.querySelectorAll("#drawer [data-go]").forEach((b) => { b.onclick = () => { document.body.classList.remove("menu"); if (location.hash === b.dataset.go || (!location.hash && !b.dataset.go)) return route(); location.hash = b.dataset.go; }; });
 $("menuBtn").onclick = () => document.body.classList.add("menu");
 $("scrim").onclick = () => document.body.classList.remove("menu");
-addEventListener("hashchange", () => { review.close(); closeMistakes(); hideResult(); if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
+addEventListener("hashchange", () => { review.close(); closeMistakes(); hideResult(); if (!finishing) carried = null; if (finder) stopFind(); finish(); stopPlay(); if (location.hash !== "#/sabr") sabrAbort(); route(); });
 
 /* ---------- السبر (اختبار الحفظ) ---------- */
 const SABR_DEF = { kind: "voice", mode: "juz", j1: 1, j2: 1, p1: 0, p2: 0, sur: 1, mist: 2, count: 5, qlen: "mid", stop: true };
@@ -2734,11 +2829,16 @@ function sabrPage(q, r) {
         : bad.has(j) ? "err" : tash.has(j) ? "tash" : done || j < reached ? "" : "hid";
       // التلميح: الكلمتين الجايين بلون باهت، بس وقت ما يكون دورك تقرا
       if (j >= 0 && sabr.sub === "listen" && peekOn() && j >= reached && j <= Math.max(reached, 0) + 1 && !bad.has(j) && !skipped.has(j)) cls = "peek";
-      html += `<span class="${cls}"${cls === "err" || cls === "tash" ? ` data-ay="${i}" data-w="${k + 1}" role="button"` : ""}>${w}</span> `;
+      html += `<span ${r && j >= 0 && j === reached ? "data-now " : ""}class="${cls}"${cls === "err" || cls === "tash" ? ` data-ay="${i}" data-w="${k + 1}" role="button"` : ""}>${w}</span> `;
     });
     html += `<small>﴿${num(ayahs[i].a)}﴾</small> `;
   }
   box.innerHTML = html;
+  const now = box.querySelector("[data-now]");
+  if (now) {
+    const a = now.getBoundingClientRect(), b0 = box.getBoundingClientRect();
+    box.scrollTop += (a.top + a.bottom) / 2 - (b0.top + b0.bottom) / 2;
+  }
   box.onclick = (e) => {
     const { ay, w } = e.target.dataset;
     if (ay && !sabrRun) void review.hear(+ay, +w);   // ما منشغّل صوت والمايك فاتح
@@ -3266,26 +3366,51 @@ async function openSite(url) {
   try { await Browser.open({ url }); }
   catch { try { location.href = url; } catch { window.open(url, "_blank"); } }
 }
+// آخر إصدار منشور لهالمنصة (ملف صغير بجانب الـ apk/exe، مو GitHub: عشان يشتغل بسوريا بدون VPN)
+async function publishedBuild(platform = isDesktop ? "windows" : "android") {
+  const r = await fetch(`${__DL_BASE__}/${platform}.json`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error("manifest");
+  return Number((await r.json()).build) || 0;
+}
+const startUpdate = () => (otaStaged() ? applyOta() : openSite(__SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`));
+let barClosed = false;   // ✕ بتخفي الشريط لحد الفتحة الجاية
+$("updateBtn").onclick = startUpdate;
+$("updateClose").onclick = () => { barClosed = true; $("update").hidden = true; };
+$("forceBtn").onclick = startUpdate;
+// الإجبار من لوحة الإدارة: واجهة كاملة ما بتتسكّر، لكل نسخة أقدم من min_build
+function showForceUpdate(on) {
+  const wall = $("forceUpdate");
+  if (wall.hidden !== on) return;
+  wall.hidden = !on;
+  for (const el of document.body.children) if (el !== wall && el.tagName !== "SCRIPT") el.inert = on;
+  document.documentElement.classList.toggle("forced", on);
+  if (on) { if (run) void finish(); else pendingStart?.cancel(); stopPlay(); sabrAbort(); }
+}
+async function minBuild() {
+  try {
+    const r = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/track-event`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "version" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const res = await r.json();
+    if (r.ok && Number.isInteger(res.min_build)) store.set("minBuild", String(res.min_build));
+  } catch {}
+  return Number(store.get("minBuild")) || 0;   // بدون نت: منضل على آخر قرار وصلنا
+}
 async function checkUpdate() {
   if (!__DL_BASE__ || __BUILD__ === "0") return;
-  try {
-    if (window.Capacitor?.getPlatform?.() === "android" && await liveUpdate(__DL_BASE__, __BUILD__)) return;
-    // ملف صغير بينشره Render بجانب الـ apk/exe (مو GitHub: عشان يشتغل بسوريا بدون VPN)
-    const r = await fetch(`${__DL_BASE__}/${isDesktop ? "windows" : "android"}.json`, { cache: "no-store" });
-    if (!r.ok) return;
-    const m = await r.json();
-    if (!(Number(m.build) > Number(__BUILD__))) return;
-    if (isDesktop) {
-      const [seenOn, since] = (store.get("updSeen") || "").split(":");
-      if (seenOn !== __BUILD__) { store.set("updSeen", `${__BUILD__}:${Date.now()}`); return; }
-      if (Date.now() - Number(since) < 3 * 864e5) return;
-    }
-    const site = __SITE__ ? `${__SITE__}/?u=1` : `${__DL_BASE__}/index.html?u=1`;
-    $("update").hidden = false;
-    // الشريط معلوماتي فقط؛ لا يبدأ التحديث إلا من زر "حدّث".
-    $("updateBtn").onclick = () => openSite(site);
-  } catch {}
+  if (window.Capacitor?.getPlatform?.() === "android") void liveUpdate(__DL_BASE__, __BUILD__);
+  const forced = minBuild();
+  let latest = Number(store.get("latestBuild")) || 0;
+  try { latest = await publishedBuild(); store.set("latestBuild", String(latest)); } catch {}
+  const newer = latest > Number(__BUILD__);
+  $("update").hidden = !newer || barClosed;
+  // ما منقفل التطبيق إلا إذا في فعلاً إصدار أحدث ينزّله
+  showForceUpdate(newer && (await forced) > Number(__BUILD__));
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void checkUpdate(); });
 checkUpdate();
 flags.refresh();
 const diedLoading = store.get("engineLoading") === "1";
