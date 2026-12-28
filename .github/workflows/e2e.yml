@@ -1,0 +1,22 @@
+name: e2e-audio
+on:
+  push:
+    branches: [test-audio]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        reciter: [ar.alafasy, ar.husary, ar.minshawi, ar.hudhaify]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci
+      - run: npm i --no-save onnxruntime-node@$(node -p "require('onnxruntime-web/package.json').version")
+      - run: node scripts/build.mjs --no-model
+      - run: node tests/e2e-verify.mjs
+        env: { RECITER: "${{ matrix.reciter }}" }
