@@ -1728,7 +1728,7 @@ async function finish(me = run, completed = false) {
   run = null;
   for (const x of $("text").querySelectorAll(".w.veiled")) x.classList.remove("veiled");   // بالنتيجة بتبين
   if (me.reached) wordEl(me.reached)?.classList.add("shown");   // المايك رح يسكّر: منكشف آخر كلمة وصلها
-  const ayat = recitedAyat();   // قبل ما تتغيّر الصفحة
+  const ayat = recitedAyat(), found = readerMistakes();   // قبل ما تتغيّر الصفحة
   clearTimeout(me.timer);
   $("mic").classList.add("on");
   lockRange();
@@ -1739,7 +1739,8 @@ async function finish(me = run, completed = false) {
     if (!advance && !(completed && me.index + 1 < segments.length)) setReciting(false);
     if (me.errMode === "end") await new Promise((r) => setTimeout(r, 300));   // نستنى آخر قرارات المحرك قبل ما نعرض الأخطاء
     try { flushDeferred(me); } catch {}
-    try { recordSurah(me, ayat); } catch (e) { console.warn("[stats]", e); }
+    // إذا ترك الصفحة، منسجّل الأخطاء اللي أخدناها قبل ما تتغيّر
+    try { recordSurah(me, ayat, location.hash === me.viewHash ? readerMistakes() : found); } catch (e) { console.warn("[stats]", e); }
     try { me.session?.dispose?.(); } catch {}
     if (me.reached && autoMark()) setMark(firstOfSurah[me.reached.surah] + me.reached.ayah - 1, me.viewHash);
     if (completed && me.index + 1 < segments.length) {
@@ -2056,9 +2057,9 @@ const surahStats = createSurahStats({ store, ayahs });
 let counted = new Set();   // السور اللي انحسبت بهالتسميع (مع الانتقال التلقائي للصفحة الجاية)
 
 // بعد كل تسميع: منسجّل لسورة المقطع شو قرأ وقديش غلط
-function recordSurah(me, ayat) {
+function recordSurah(me, ayat, mistakes) {
   const s = me.seg.surah, mine = (i) => ayahs[i].s === s;
-  const wrong = readerMistakes().filter((m) => mine(m.i)), words = wrong.flatMap((m) => m.words), done = ayat.filter(mine);
+  const wrong = mistakes.filter((m) => mine(m.i)), words = wrong.flatMap((m) => m.words), done = ayat.filter(mine);
   if (!done.length && !words.length) return;
   if (!carried) counted = new Set();
   const bad = words.filter((w) => w.kind === "bad").length;
