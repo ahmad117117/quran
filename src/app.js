@@ -134,7 +134,7 @@ const STR = {
     sabrQShort: "سهل", sabrQMid: "متوسط", sabrQLong: "صعب",
     sabrQLenHint: (k) => ({ short: "تُكمل بعد الشيخ نحو ٦ إلى ٨ أسطر.", mid: "تُكمل بعد الشيخ نحو ثلاثة أرباع الصفحة إلى صفحة.", long: "تُكمل بعد الشيخ نحو صفحة ونصف إلى صفحتين." }[k]),
     sabrPrepMic: "جارٍ تجهيز الميكروفون…", sabrVQ: "استمع إلى الشيخ ثم أكمل التلاوة",
-    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", holdHint: "اضغط مطوّلاً على السورة لتشوف معلوماتها", siTimes: "مرات التسميع", siBad: "أخطاء الحفظ", siTash: "أخطاء التشكيل", siGood: "آيات متقنة", siReview: "بدها مراجعة", siLeft: "لسا ما قرأتها", siNever: "لسا ما سمّعت من هالسورة", siLastBad: (d, n) => `آخر تسميع ${d}: فيه ${n} أخطاء`, siLastClean: (d) => `آخر تسميع ${d}: بدون أخطاء 🌟`, siOpen: "افتح السورة", siClose: "إغلاق", hintBtn: "💡 نسيت شو بعدها", hintUsed: "انكشف يلي بعدها وانحسبت غلطة", errHint: "طلبت تذكير", jumpStay: (w) => `⚠ نطّيت! ارجع وكمّل من بعد «${w}»`, jumpStayStart: "⚠ نطّيت! ابدأ من أول المقطع", sabrVSkip: "⚠️ خطأ: تجاوزتَ كلمات. ارجع إلى موضع وقوفك", sabrVEnded: "انتهى السؤال",
+    sabrVLoad: "جارٍ تجهيز المحرك…", sabrVPrompt: "استمع إلى الشيخ…", sabrVListen: "أكمل التلاوة", holdHint: "اضغط مطوّلاً على السورة لتشوف معلوماتها", siTimes: "مرات التسميع", siBad: "أخطاء الحفظ", siTash: "أخطاء التشكيل", siGood: "آيات متقنة", siReview: "بدها مراجعة", siLeft: "لسا ما قرأتها", siNever: "لسا ما سمّعت من هالسورة", siLastBad: (d, n, c) => `آخر تسميع ${d}: فيه ${c === 1 ? "غلطة وحدة" : c === 2 ? "غلطتين" : c <= 10 ? `${n} أخطاء` : `${n} غلطة`}`, siLastClean: (d) => `آخر تسميع ${d}: بدون أخطاء 🌟`, siOpen: "افتح السورة", siClose: "إغلاق", hintBtn: "💡 نسيت شو بعدها", hintUsed: "انكشف يلي بعدها وانحسبت غلطة", errHint: "طلبت تذكير", jumpStay: (w) => `⚠ نطّيت! ارجع وكمّل من بعد «${w}»`, jumpStayStart: "⚠ نطّيت! ابدأ من أول المقطع", sabrVSkip: "⚠️ خطأ: تجاوزتَ كلمات. ارجع إلى موضع وقوفك", sabrVEnded: "انتهى السؤال",
     sabrVMeta: (w) => `المطلوب تلاوة نحو ${num(w)} كلمة`,
     sabrReplay: "إعادة السؤال", sabrDone: "انتهيت", sabrSkip: "لا أعرف",
     sabrAudioFail: "تعذّر تشغيل الصوت. هذه الآية مكتوبة، أكمل ما بعدها:",
@@ -230,7 +230,7 @@ const STR = {
     sabrQShort: "Easy", sabrQMid: "Medium", sabrQLong: "Hard",
     sabrQLenHint: (k) => ({ short: "After the Sheikh recites, you continue about 4 to 5 lines.", mid: "After the Sheikh recites, you continue half to three quarters of a page.", long: "After the Sheikh recites, you continue a page or more (up to a page and a half)." })[k],
     sabrPrepMic: "Preparing the microphone…", sabrVQ: "The Sheikh recites, you continue",
-    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", holdHint: "Press and hold a surah to see your stats", siTimes: "Times recited", siBad: "Memorization mistakes", siTash: "Harakat mistakes", siGood: "Ayahs mastered", siReview: "Need review", siLeft: "Not recited yet", siNever: "You have not recited this surah yet", siLastBad: (d, n) => `Last recited ${d}: ${n} mistakes`, siLastClean: (d) => `Last recited ${d}: no mistakes 🌟`, siOpen: "Open surah", siClose: "Close", hintBtn: "💡 What comes next?", hintUsed: "Next words shown, counted as a mistake", errHint: "Asked for a hint", jumpStay: (w) => `⚠ You jumped! Continue from after “${w}”`, jumpStayStart: "⚠ You jumped! Start from the beginning of the passage", sabrVSkip: "⚠️ Mistake: you skipped words. Go back to where you were", sabrVEnded: "Question finished",
+    sabrVLoad: "Preparing the engine…", sabrVPrompt: "🎧 Listen to the Sheikh…", sabrVListen: "🎤 Continue reciting", holdHint: "Press and hold a surah to see your stats", siTimes: "Times recited", siBad: "Memorization mistakes", siTash: "Harakat mistakes", siGood: "Ayahs mastered", siReview: "Need review", siLeft: "Not recited yet", siNever: "You have not recited this surah yet", siLastBad: (d, n, c) => `Last recited ${d}: ${n} ${c === 1 ? "mistake" : "mistakes"}`, siLastClean: (d) => `Last recited ${d}: no mistakes 🌟`, siOpen: "Open surah", siClose: "Close", hintBtn: "💡 What comes next?", hintUsed: "Next words shown, counted as a mistake", errHint: "Asked for a hint", jumpStay: (w) => `⚠ You jumped! Continue from after “${w}”`, jumpStayStart: "⚠ You jumped! Start from the beginning of the passage", sabrVSkip: "⚠️ Mistake: you skipped words. Go back to where you were", sabrVEnded: "Question finished",
     sabrVMeta: (w) => `You need to recite about ${num(w)} words`,
     sabrReplay: "🔁 Replay", sabrDone: "✅ Done", sabrSkip: "I don't know",
     sabrAudioFail: "Couldn't play the Sheikh's audio. Here is the ayah in text; continue after it:",
@@ -348,7 +348,7 @@ function showSurahInfo(n) {
     return d;
   }));
   const day = v.last && new Date(v.last).toLocaleDateString(lang === "ar" ? "ar" : "en", { day: "numeric", month: "long" });
-  box.querySelector("p").textContent = !day ? t("siNever") : v.lastBad ? t("siLastBad", day, num(v.lastBad)) : t("siLastClean", day);
+  box.querySelector("p").textContent = !day ? t("siNever") : v.lastBad ? t("siLastBad", day, num(v.lastBad), v.lastBad) : t("siLastClean", day);
   const [open, close] = box.querySelectorAll("button");
   open.textContent = t("siOpen");
   close.textContent = t("siClose");
