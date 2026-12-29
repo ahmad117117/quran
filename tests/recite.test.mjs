@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
-import { isBehind, isCoherent, gate, skippedWords, clipStart } from "../src/follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead } from "../src/follow.js";
 
 const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v3.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
@@ -52,6 +52,16 @@ test("السبر: النطّ بيرجّع الكلمات المنطوطة، وا
   assert.deepEqual(skippedWords(3, 10), [4, 5, 6, 7, 8, 9]);
   assert.deepEqual(skippedWords(-1, 2), []);
   assert.deepEqual(skippedWords(10, 2), []);
+});
+
+test("التسميع: النطّ من آية لآية ما بينلحق، والتقدّم العادي وتأخّر المحرك بينلحقوا", () => {
+  const at = (ayah, word) => ({ surah: 67, ayah, word });
+  assert.ok(jumpedAhead(at(3, 2), at(5, 1), 2));    // تخطّى آية كاملة
+  assert.ok(jumpedAhead(at(3, 2), at(4, 4), 9));    // من نص الآية لنص اللي بعدها
+  assert.ok(!jumpedAhead(at(3, 7), at(4, 2), 3));   // تأخّر كم كلمة
+  assert.ok(!jumpedAhead(at(3, 1), at(3, 9), 7));   // جوّا نفس الآية
+  assert.ok(!jumpedAhead(at(5, 1), at(3, 1), -9));  // رجوع لورا
+  assert.ok(!jumpedAhead(null, at(3, 1), 0));
 });
 
 test("راجع كلامي: يبلّش قبل الغلط بكم كلمة", () => {

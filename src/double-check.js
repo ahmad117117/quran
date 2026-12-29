@@ -1,8 +1,7 @@
 // ما منزمّر على التشكيل/التجويد من أول سمعة: المحرك بيرجع يسمع نفس الكلمة من التسجيل بمقطع أوسع شوي،
 // وما بيطلع الخطأ إلا إذا طلع نفسه بكل المراجعات. المراجعة إلها سقف وقت، حتى ما تتأخر الزمرة.
-export function withDoubleCheck(tilawa, budgetMs = 1500, now = () => performance.now()) {
-  const v = tilawa?.model?.wordVerifier;
-  if (!v?.verifyWord) return tilawa;
+export function withDoubleCheck(v, budgetMs = 1500, now = () => performance.now()) {
+  if (!v?.verifyWord) return v;
   const verify = v.verifyWord.bind(v);
   const same = (a, b) => a.siteKey === b.siteKey && a.judgment.errorClass === b.judgment.errorClass && a.judgment.observed === b.judgment.observed;
   v.verifyWord = async (site, ...rest) => {
@@ -20,5 +19,5 @@ export function withDoubleCheck(tilawa, budgetMs = 1500, now = () => performance
     }
     return found;
   };
-  return tilawa;
+  return v;
 }

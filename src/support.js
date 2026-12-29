@@ -1,4 +1,5 @@
 // المحادثة مع الدعم (للمستخدم) وقسم "السائل" (للإدارة). كل النصوص textContent، ما في HTML من الرسائل.
+import { tell } from "./ui.js";
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
 const when = (d) => new Date(d).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 function paint(list, messages, mine) {
@@ -62,7 +63,7 @@ export function createInbox({ request, root }) {
         if (!message) return;
         send.disabled = true;
         try { await post({ action: "reply", user_id: t.user_id, message }); await thread(t); }
-        catch (e) { send.disabled = false; alert(e.message); }
+        catch (e) { send.disabled = false; void tell(e.message, { icon: "📡" }); }
       };
       root.replaceChildren(el("b", t.email), list, input, send, back);
       paint(list, messages, true);

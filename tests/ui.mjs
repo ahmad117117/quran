@@ -46,10 +46,9 @@ try {
   await page.waitForTimeout(500);
   assert.ok(sent.some((b) => b.action === "send" && b.message === "فحص"), "الرسالة ما انبعتت");
   await page.click("#noteClose");
-  await page.click("#menuBtn");
-  await page.click("#mapBtn");
-  assert.equal(await page.locator(".hm-grid button").count(), 114, "خريطة الحفظ ناقصة");
-  await page.click("#hmap .card > button");
+  await page.locator("#list > button").nth(1).click({ button: "right" });   // كبسة طويلة على سورة
+  assert.equal(await page.locator("#surahInfo .stat-grid div").count(), 6, "معلومات السورة ما طلعت");
+  await page.locator("#surahInfo .pop-btns button").nth(1).click();
   await page.goto("http://localhost:8766/#/settings");
   assert.equal(await page.locator('#settings [data-a="delete"]').count(), 1, "زر حذف الحساب");
 

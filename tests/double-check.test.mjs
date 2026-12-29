@@ -6,9 +6,9 @@ const j = (errorClass, state = "confirmed") => ({ siteKey: "w1", judgment: { err
 function run(answers, { site = { cropStartFrame40: 10, cropEndFrame40: 30 }, tick = 0 } = {}) {
   const calls = [];
   let t = 0;
-  const tilawa = { model: { wordVerifier: { verifyWord: async (s) => { calls.push(s); t += tick; return answers[calls.length - 1] ?? []; } } } };
-  withDoubleCheck(tilawa, 1500, () => t);
-  return tilawa.model.wordVerifier.verifyWord(site).then((found) => ({ found, calls }));
+  const verifier = { verifyWord: async (s) => { calls.push(s); t += tick; return answers[calls.length - 1] ?? []; } };
+  withDoubleCheck(verifier, 1500, () => t);
+  return verifier.verifyWord(site).then((found) => ({ found, calls }));
 }
 
 test("الخطأ بيطلع بس إذا تأكد بكل المراجعات", async () => {

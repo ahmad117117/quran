@@ -78,6 +78,7 @@
     <button data-tab="juz" data-i="juz"></button>
     <button data-tab="pages" data-i="pages"></button>
   </nav>
+  <p id="holdHint" class="hold-hint" data-i="holdHint"></p>
   <div id="list"></div>
 </main>
 
@@ -116,8 +117,6 @@
       <small id="sabrScopeInfo" style="display:block;margin-top:10px"></small>
     </section>
     <section class="card" id="sabrVoiceOpts">
-      <label class="lbl" data-i="peekTitle"></label>
-      <nav id="segSabrPeek" class="seg"></nav>
       <label class="lbl" data-i="sabrReciter"></label>
       <select id="sbReciter" class="reciter"></select>
       <label class="lbl sabr-sub" data-i="sabrQLen"></label>
@@ -158,6 +157,7 @@
       <div id="sabrVMeta" class="sabr-vmeta"></div>
       <div class="sabr-track slim"><div id="sabrVBar"></div></div>
       <div class="row-btns sabr-vbtns">
+        <button id="sabrHint" type="button" class="hint-btn" data-i="hintBtn"></button>
         <button id="sabrReplay" type="button" data-i="sabrReplay"></button>
         <button id="sabrDone" type="button" class="primary" data-i="sabrDone"></button>
         <button id="sabrSkip" type="button" class="danger" data-i="sabrSkip"></button>
@@ -237,13 +237,15 @@
     <label class="lbl" data-i="sensTitle"></label>
     <nav id="segSens" class="seg"></nav>
     <small data-i="sensHint"></small>
-    <label class="lbl" data-i="peekTitle"></label>
-    <nav id="segPeek" class="seg"></nav>
   </section>
   <section class="card">
     <div class="switch-row">
       <div><b data-i="compat"></b><small data-i="compatHint"></small></div>
       <label class="switch"><input id="compat" type="checkbox"><span></span></label>
+    </div>
+    <div class="switch-row" id="compatTashRow" hidden>
+      <div><b data-i="compatTash"></b><small data-i="compatTashHint"></small></div>
+      <label class="switch"><input id="compatTash" type="checkbox"><span></span></label>
     </div>
   </section>
   <section class="card">
@@ -315,51 +317,87 @@
     <button id="adminRefresh" class="primary" type="button">تحديث البيانات</button>
   </section>
   <p id="adminMessage" class="admin-message" role="status" aria-live="polite"></p>
-  <div id="adminKpis" class="admin-kpis"></div>
-  <section class="card">
-    <h3>التنزيلات حسب الجهاز</h3>
-    <div id="adminDownloadsByVersion" class="admin-bars"></div>
-    <p class="hint">التنزيل هنا يعني ضغطة على زر التنزيل، مو تثبيت مكتمل. و«الأشخاص» تقدير حسب المتصفح.</p>
-  </section>
-  <section class="card">
-    <h3>الحسابات المسجلة</h3>
-    <p class="hint">تُعرض عناوين البريد وحالة الحساب وتواريخ التسجيل والدخول فقط. كلمات المرور الأصلية لا يمكن عرضها.</p>
-    <input id="adminSearch" class="field" type="search" placeholder="ابحث بالاسم أو البريد (بكل الحسابات)">
-    <div class="admin-table-wrap">
-      <table class="admin-table"><thead><tr><th>الحساب</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
-    </div>
-    <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
-  </section>
-  <section class="card">
-    <h3>إيقاف ميزة مؤقتاً</h3>
-    <p class="hint">شيل الصح لتوقف الميزة عند المستخدمين.</p>
-    <div id="adminFlags"></div>
-    <h3>إجبار التحديث</h3>
-    <p id="forceState"></p>
-    <button id="forceOn" class="primary" type="button">أجبر الجميع على التحديث</button>
-    <button id="forceOff" type="button">إلغاء الإجبار</button>
-  </section>
-  <section class="card">
-    <h3>السائل</h3>
-    <div id="adminInbox"></div>
-    <button id="adminAskRate" type="button">تقييم التطبيق (اطلبه من كل المستخدمين)</button>
-  </section>
-  <section class="card">
-    <h3>التقييمات وتقارير الأعطال</h3>
-    <p class="hint">آخر 100.</p>
-    <div id="adminFeedback"></div>
-  </section>
-  <details class="card admin-more"><summary>تفاصيل استخدام التطبيق</summary>
-    <h3>الحسابات</h3><div id="adminStats" class="admin-grid"></div>
-    <h3>حركة التطبيق</h3><div id="adminAppStats" class="admin-grid"></div>
-  </details>
-  <details class="card admin-more"><summary>تصفير الإحصائيات</summary>
-    <div>
-    
-    <p class="hint">بيحذف سجل أحداث التطبيق والموقع (الفتح، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من جديد. الحسابات نفسها ما بتتأثر. سجّل الأرقام الحالية قبل ما تصفّر.</p>
-    <button id="adminReset" class="danger" type="button">تصفير كل الإحصائيات</button>
+  <nav id="adminTabs" class="admin-tabs">
+    <button type="button" data-tab="stats" class="on" style="--c:#1f9d62">📊 الإحصائيات</button>
+    <button type="button" data-tab="ratings" style="--c:#c08a1e">⭐ التقييمات</button>
+    <button type="button" data-tab="chat" style="--c:#2b7fc4">💬 السائل</button>
+    <button type="button" data-tab="reports" style="--c:#d0586e">🐞 الملاحظات والأعطال</button>
+    <button type="button" data-tab="users" style="--c:#8a5cc7">👥 الحسابات</button>
+    <button type="button" data-tab="control" style="--c:#e0701c">⚙️ التحكم</button>
+  </nav>
+
+  <div class="admin-pane" data-pane="stats">
+    <div id="adminKpis" class="admin-kpis"></div>
+    <section class="card">
+      <h3>التنزيلات حسب الجهاز</h3>
+      <div id="adminDownloadsByVersion" class="admin-bars"></div>
+      <p class="hint">التنزيل هنا يعني ضغطة على زر التنزيل، مو تثبيت مكتمل. و«الأشخاص» تقدير حسب المتصفح.</p>
+    </section>
+    <details class="card admin-more"><summary>تفاصيل استخدام التطبيق</summary>
+      <h3>الحسابات</h3><div id="adminStats" class="admin-grid"></div>
+      <h3>حركة التطبيق</h3><div id="adminAppStats" class="admin-grid"></div>
+    </details>
   </div>
-  </details>
+
+  <div class="admin-pane" data-pane="ratings" hidden>
+    <section class="card">
+      <h3>تقييم التطبيق</h3>
+      <div id="adminRateSum"></div>
+      <button id="adminAskRate" class="primary" type="button">⭐ اطلب التقييم من كل المستخدمين</button>
+      <p id="askRateState" class="hint" role="status"></p>
+    </section>
+    <section class="card">
+      <h3>كل التقييمات</h3>
+      <div id="adminRatings"></div>
+    </section>
+  </div>
+
+  <div class="admin-pane" data-pane="chat" hidden>
+    <section class="card">
+      <h3>السائل</h3>
+      <div id="adminInbox"></div>
+    </section>
+  </div>
+
+  <div class="admin-pane" data-pane="reports" hidden>
+    <section class="card">
+      <h3>الملاحظات وتقارير الأعطال</h3>
+      <p class="hint">من آخر 100 رسالة.</p>
+      <div id="adminFeedback"></div>
+    </section>
+  </div>
+
+  <div class="admin-pane" data-pane="users" hidden>
+    <section class="card">
+      <h3>الحسابات المسجلة</h3>
+      <p class="hint">تُعرض عناوين البريد وحالة الحساب وتواريخ التسجيل والدخول فقط. كلمات المرور الأصلية لا يمكن عرضها.</p>
+      <input id="adminSearch" class="field" type="search" placeholder="ابحث بالاسم أو البريد (بكل الحسابات)">
+      <div class="admin-table-wrap">
+        <table class="admin-table"><thead><tr><th>الحساب</th><th>تاريخ التسجيل</th><th>آخر دخول</th><th>الحالة</th><th>التأكيد</th><th>الإجراءات</th></tr></thead><tbody id="adminUsers"></tbody></table>
+      </div>
+      <div class="admin-pagination"><button id="adminPrev" type="button">السابق</button><span id="adminPage"></span><button id="adminNext" type="button">التالي</button></div>
+    </section>
+  </div>
+
+  <div class="admin-pane" data-pane="control" hidden>
+    <section class="card">
+      <h3>إيقاف ميزة مؤقتاً</h3>
+      <p class="hint">شيل الصح لتوقف الميزة عند المستخدمين.</p>
+      <div id="adminFlags"></div>
+    </section>
+    <section class="card">
+      <h3>إجبار التحديث</h3>
+      <p id="forceState"></p>
+      <button id="forceOn" class="primary" type="button">أجبر الجميع على التحديث</button>
+      <button id="forceOff" type="button">إلغاء الإجبار</button>
+    </section>
+    <details class="card admin-more"><summary>تصفير الإحصائيات</summary>
+      <div>
+        <p class="hint">بيحذف سجل أحداث التطبيق والموقع (الفتح، الدخول، الخروج، الزيارات، نقرات التنزيل) ويبدأ العدّ من جديد. الحسابات نفسها ما بتتأثر. سجّل الأرقام الحالية قبل ما تصفّر.</p>
+        <button id="adminReset" class="danger" type="button">تصفير كل الإحصائيات</button>
+      </div>
+    </details>
+  </div>
 </main>
 
 <!-- القراءة -->
@@ -396,7 +434,6 @@
   <nav class="d-items">
     <button data-go="" class="on"><svg><use href="#i-book"/></svg><span data-i="navQuran"></span></button>
     <button data-go="#/wird"><svg><use href="#i-bookmark"/></svg><span data-i="navWird"></span></button>
-    <button id="mapBtn" type="button"><svg><use href="#i-book"/></svg><span>خريطة الحفظ</span></button>
     <button data-go="#/sabr"><svg><use href="#i-quiz"/></svg><span data-i="navSabr"></span></button>
     <button data-go="#/downloads"><svg><use href="#i-download"/></svg><span data-i="navDl"></span></button>
     <button data-go="#/settings"><svg><use href="#i-sliders"/></svg><span data-i="navSet"></span></button>
@@ -468,6 +505,7 @@
   </div>
   <div id="status"></div>
   <button id="moreBtn" type="button" class="link" data-i="more" hidden></button>
+  <button id="hintBtn" type="button" class="hint-btn" data-i="hintBtn" hidden></button>
   <div class="bar-main">
     <button id="play" class="round" aria-label="play"><svg><use href="#i-play"/></svg></button>
     <button id="mic" aria-label="mic">
