@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { PageList, SurahList, JuzList } from "quran-meta/hafs";
 import { MODEL_REGISTRY } from "@tilawa/core";
 
@@ -83,10 +83,20 @@ await writeFile("www/licenses.txt", licenseTexts.join("\n\n\n"));
 
 const ortExternal = { name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } };
 
+// كاشف التشكيل بيمرّ على src/verifier.js (مراجعة تانية قبل الإنذار)
+let checked = false;
+const doubleCheck = { name: "double-check", setup(b) {
+  b.onResolve({ filter: /^\.\/runtime\/word-verifier\.js$/ }, (a) => {
+    if (!/@tilawa[\\/]core[\\/]dist[\\/]web\.js$/.test(a.importer)) return;
+    checked = true;
+    return { path: resolve("src/verifier.js") };
+  });
+} };
+
 // حزمة واحدة: تصغير (minify) فقط، بدون أي تعتيم أو تشفير. (نفس طريقة النسخة الأولى السريعة)
 await build({
   entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
-  plugins: [ortExternal],
+  plugins: [ortExternal, doubleCheck],
   outfile: "www/app.js",
   define: {
     __TIER__: JSON.stringify(tierName),
@@ -96,6 +106,8 @@ await build({
     __VERSION__: JSON.stringify(JSON.parse(await readFile("package.json", "utf8")).version),
   },
 });
+
+if (!checked) throw new Error("مراجعة التشكيل ما انربطت: تغيّر ملف المحرك web.js");
 
 // tilawa.dev حذف نماذج v3 (صدرت المكتبة 3.0.0). فإذا التنزيل فشل منطلع النموذج نفسه من آخر إصدار منشور إلنا،
 // وبكل الحالات منتأكد من الـ sha256.

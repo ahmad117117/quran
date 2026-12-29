@@ -1,3 +1,4 @@
+import { ask, tell } from "./ui.js";
 import { DEFAULT_TIME, askPermission, reminderSupported, syncReminder } from "./reminder.js";
 /* ---------- الورد اليومي: خطة بالصفحات + أيام المواظبة (محفوظة على الجهاز) ---------- */
 export const MIN_PER_PAGE = 2;   // تقدير تقريبي لقراءة صفحة
@@ -135,12 +136,12 @@ export function createWird({ store, num, root, juzStartPage, pageOf, onChange = 
       if (n) { f.elements.ppd.value = n; refresh(); }
       if (a === "cancel") { editing = false; paint(); }
     };
-    f.onsubmit = (e) => {
+    f.onsubmit = async (e) => {
       e.preventDefault();
       const n = current(), cur = read(), old = cur.plan;
       // إذا ما تغيّر المقدار ولا الترتيب، بس عدد الصفحات: منكمّل من نفس المكان
       const same = old && old.from === n.from && old.to === n.to && old.rev === n.rev;
-      if (old && !same && old.pos && !confirm("تغيير المقدار أو الترتيب بيبلّش الخطة من أولها. متابعة؟")) return;
+      if (old && !same && old.pos && !(await ask("تغيير المقدار أو الترتيب بيبلّش الخطة من أولها. متابعة؟", { icon: "📖" }))) return;
       cur.plan = { ...n, pos: same ? old.pos : 0 };
       if (!same) { cur.base = 0; cur.heard = []; }
       editing = false;
@@ -185,10 +186,10 @@ export function createWird({ store, num, root, juzStartPage, pageOf, onChange = 
         </div>
         ${window.desktop ? "<small>على الكمبيوتر بيوصلك التنبيه بس إذا التطبيق مفتوح.</small>" : ""}
       </section>` : ""}`;
-    root.onclick = (e) => {
+    root.onclick = async (e) => {
       const a = e.target.dataset.a;
       // للي بيقرأ بدون مايك
-      if (a === "today" && confirm("خلّصت ورد اليوم؟")) save(finishToday(read(), total, dayKey()));
+      if (a === "today" && (await ask("خلّصت ورد اليوم؟", { icon: "🌙" }))) save(finishToday(read(), total, dayKey()));
       if (a === "edit") {
         editing = true;
         if (finished) { const c = read(); c.plan = null; c.heard = []; c.base = 0; editing = false; save(c); }
@@ -199,7 +200,7 @@ export function createWird({ store, num, root, juzStartPage, pageOf, onChange = 
     if (box) {
       box.onchange = async () => {
         const on = box.checked;
-        if (on && !(await askPermission())) alert("الإشعارات مسكّرة. فعّلها للتطبيق من إعدادات الجهاز.");
+        if (on && !(await askPermission())) await tell("الإشعارات مسكّرة. فعّلها للتطبيق من إعدادات الجهاز.", { icon: "🔔" });
         else store.set("remind", on ? DEFAULT_TIME : "");
         sync(); paint();
       };

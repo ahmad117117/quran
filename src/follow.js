@@ -22,3 +22,8 @@ export function clipStart(before, at) {
   const t = before.slice(2).find((x) => x !== undefined && x < at);
   return Math.max(0, t === undefined || at - t > 10 * 16000 ? at - 4 * 16000 : t - 8000);
 }
+
+// التسميع: القارئ نطّ لقدّام من آية لآية؟ ساعتها منضل واقفين محلنا وما منلحقه.
+// between = كم كلمة بين آخر موضع وصله والموضع الجديد (القصير ممكن يكون تأخّر من المحرك).
+export const jumpedAhead = (prev, w, between) => !!prev && !!w && prev.surah === w.surah && w.ayah > prev.ayah &&
+  (w.ayah - prev.ayah > 1 || between > 4);

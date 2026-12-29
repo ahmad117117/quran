@@ -10,7 +10,7 @@
     "web": "node scripts/build.mjs",
     "win": "electron-builder --win nsis --publish never",
     "start": "electron .",
-    "test": "node --test tests/recite.test.mjs tests/double-check.test.mjs"
+    "test": "node --test tests/recite.test.mjs tests/double-check.test.mjs tests/surah-stats.test.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
