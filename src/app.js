@@ -60,7 +60,7 @@ const STR = {
     errShortPass: "كلمة السر لازم تكون 6 أحرف على الأقل", errMismatch: "كلمتا السر مو متطابقتين",
     errWrong: "اسم المستخدم أو كلمة السر غلط", 
     acctCurrent: "كلمة السر الحالية", acctNew: "كلمة السر الجديدة", acctChange: "تغيير كلمة السر", acctChanged: "تم تغيير كلمة السر ✓", acctLogout: "تسجيل الخروج",
-    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» يضيف الشدة والغنة والقلقلة والتفخيم. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
+    tashTitle: "كشف أخطاء التشكيل والنطق",tashHint: "«تشكيل» يفحص الفتحة والكسرة والضمة والشدة والمد والأحرف المتشابهة (ق/ك، س/ص، ت/ط…). «تجويد» (الغنة والقلقلة والتفخيم) قيد الصيانة. اللون البرتقالي يعني ملاحظة، وهو مساعد للتدريب وليس بديلاً عن المعلّم.",
     tashOff: "مطفي", tashVowels: "تشكيل", tashFull: "تجويد",
     more: "عرض المزيد", myMistakes: "كل أخطائي", errMem: "خطأ حفظ", errMemWrong: "قلت الكلمة غلط", errOmitted: "نسيت الكلمة", errAdded: "زدت كلام هون", errSkipped: "نطّيت الكلمة", tashShort: "خطأ في الحركة (فتحة/كسرة/ضمة)", tashLong: "خطأ في المد أو حرف العلة", tashShadda: "الشدة ناقصة", tashMadd: "المد أقصر من اللازم", tashGhunna: "الغنة", tashQalqala: "القلقلة", tashTafkheem: "التفخيم/الترقيق", tashGeneric: "خطأ في النطق", tashLvlTitle: "دقة كشف التشكيل", tashLvlSharp: "حاد", tashLvlNormal: "عادي", tashLvlCalm: "هادي",
     tashLvlHint: "«حاد» بيلقط أخطاء أكتر بس ممكن يغلّط أحياناً. «هادي» ما بيحكم إلا لما يكون متأكد. «عادي» بينهم. غيّر وجرّب بقراءتك.", navShare: "مشاركة التطبيق",
@@ -157,7 +157,7 @@ const STR = {
     errShortPass: "Password must be at least 6 characters", errMismatch: "Passwords do not match",
     errWrong: "Wrong username or password", 
     acctCurrent: "Current password", acctNew: "New password", acctChange: "Change password", acctChanged: "Password changed ✓", acctLogout: "Sign out",
-    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, madd and look-alike letters. “Tajweed” adds shadda, ghunna, qalqalah and tafkheem. Orange marks a note; it is a training aid, not a substitute for a teacher.",
+    tashTitle: "Diacritics & pronunciation check",tashHint: "“Diacritics” checks vowels, shadda, madd and look-alike letters. “Tajweed” (ghunna, qalqalah, tafkheem) is under maintenance. Orange marks a note; it is a training aid, not a substitute for a teacher.",
     tashOff: "Off", tashVowels: "Diacritics", tashFull: "Tajweed",
     more: "Show more", myMistakes: "All my mistakes", errMem: "Memorization mistake", errMemWrong: "Wrong word", errOmitted: "Word left out", errAdded: "Extra words here", errSkipped: "Word skipped", tashShort: "Wrong short vowel", tashLong: "Wrong long vowel / madd letter", tashShadda: "Missing shadda", tashMadd: "Madd held too short", tashGhunna: "Ghunna", tashQalqala: "Qalqalah", tashTafkheem: "Tafkheem / tarqeeq", tashGeneric: "Pronunciation mistake", tashLvlTitle: "Diacritics check strictness", tashLvlSharp: "Sharp", tashLvlNormal: "Normal", tashLvlCalm: "Calm",
     tashLvlHint: "“Sharp” catches more vowel slips but may over-flag. “Calm” only flags when very sure. “Normal” sits in between. Try them with your recitation.", navShare: "Share the app",
@@ -1298,8 +1298,9 @@ const PRON = {
   vowels: ["short_vowel", "madd_natural", "missing_shadda"],
   letters: ["short_vowel", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
 };
-// التشكيل شغّال دائماً، والتجويد خيار للمستخدم (والإدارة فيها توقف التنين مؤقتاً)
-const tajweedOn = () => (store.get("tajweed") || (store.get("tash") === "full" ? "on" : "off")) === "on";
+// التشكيل (مع الشدة) شغّال دائماً. التجويد (غنة/قلقلة/تفخيم) قيد الصيانة: لرجوعه خلّيها false، واختيار المستخدم القديم محفوظ
+const TAJWEED_MAINT = true;
+const tajweedOn = () => !TAJWEED_MAINT && (store.get("tajweed") || (store.get("tash") === "full" ? "on" : "off")) === "on";
 const tashMode = () => ((compatOn() && compatNoTash()) || flags.off("tashkeel") ? "off" : tajweedOn() ? "full" : "vowels");
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
@@ -2501,11 +2502,11 @@ function buildSegs() {
       setStatus(run ? t("sensNext") : t("sensSaved"));
     };
     l.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 0";
-    const harakatOnly = id === "harakat" && !tajweedOn();
-    l.append(c, harakatOnly ? (lang === "ar" ? "الحركات" : "Vowels") : lang === "ar" ? ar : en);
+    l.append(c, lang === "ar" ? ar : en);
     return l;
   }));
-  seg($("segTajweed"), [["off", lang === "ar" ? "مطفي" : "Off"], ["on", lang === "ar" ? "شغّال" : "On"]], tajweedOn() ? "on" : "off", (v) => {
+  if (TAJWEED_MAINT) $("segTajweed").textContent = lang === "ar" ? "🛠️ قيد الصيانة" : "🛠️ Under maintenance";
+  else seg($("segTajweed"), [["off", lang === "ar" ? "مطفي" : "Off"], ["on", lang === "ar" ? "شغّال" : "On"]], tajweedOn() ? "on" : "off", (v) => {
     store.set("tajweed", v);
     buildSegs();
     setStatus(run ? t("sensNext") : t("sensSaved"));
