@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
 const file = "android/app/build.gradle";
 let g = await readFile(file, "utf8");
 if (!g.includes("onnxruntime-android")) {
-  g = g.replace(/^dependencies \{/m, `dependencies {\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'`)
+  g = g.replace(/^dependencies \{/m, `dependencies {\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'`)
     // بس معالجات الجوالات، حتى ما يكبر الـ APK
     .replace(/defaultConfig \{/, `defaultConfig {\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }`);
   if (!g.includes("onnxruntime-android") || !g.includes("abiFilters")) throw new Error("ما انضاف المحرك الأصلي: تغيّر build.gradle");
