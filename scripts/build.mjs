@@ -93,13 +93,24 @@ const doubleCheck = { name: "double-check", setup(b) {
   });
 } };
 
+// المحرك الأصلي على أندرويد: استيراد ortBackend تبع المكتبة بيتحوّل لـ src/native-ort.js (وهو بيرجع للقديم لحاله)
+let swapped = 0;
+const nativeOrt = { name: "native-ort", setup(b) {
+  b.onResolve({ filter: /^(\.\/runtime|\.)\/ort\.js$/ }, (a) => {
+    if (!/@tilawa[\\/]core[\\/]dist[\\/](runtime[\\/])?web\.js$/.test(a.importer)) return;
+    swapped++;
+    return { path: resolve("src/native-ort.js") };
+  });
+} };
+
 // حزمة واحدة: تصغير (minify) فقط، بدون أي تعتيم أو تشفير. (نفس طريقة النسخة الأولى السريعة)
 await build({
   entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
-  plugins: [ortExternal, doubleCheck],
+  plugins: [ortExternal, doubleCheck, nativeOrt],
   outfile: "www/app.js",
   define: {
     __TIER__: JSON.stringify(tierName),
+    __NATIVE_TEST__: JSON.stringify(process.env.NATIVE_TEST === "1"),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
     __SITE__: JSON.stringify((process.env.SITE_URL || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
     __DL_BASE__: JSON.stringify((process.env.DL_BASE || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط موقعك (GitHub Pages) اللي منه التحديث
@@ -107,6 +118,7 @@ await build({
   },
 });
 
+if (swapped < 2) throw new Error("المحرك الأصلي ما انربط: تغيّرت ملفات المكتبة");
 if (!checked) throw new Error("مراجعة التشكيل ما انربطت: تغيّر ملف المحرك web.js");
 
 // tilawa.dev حذف نماذج v3 (صدرت المكتبة 3.0.0). فإذا التنزيل فشل منطلع النموذج نفسه من آخر إصدار منشور إلنا،

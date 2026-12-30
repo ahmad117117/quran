@@ -42,3 +42,6 @@ g = g.replace(/versionCode\s+\d+/, `versionCode ${code}`).replace(/versionName\s
 await writeFile(gradleFile, g);
 console.log(`versionCode=${code} versionName=${ver} ✔`);
 
+
+// المحرك الأصلي (أكتر من نواة)
+await import("./android-native.mjs");
