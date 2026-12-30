@@ -19,10 +19,19 @@ public class MainActivity extends BridgeActivity {
 const file = "android/app/build.gradle";
 let g = await readFile(file, "utf8");
 if (!g.includes("onnxruntime-android")) {
-  g = g.replace(/^dependencies \{/m, `dependencies {\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'`)
+  g = g.replace(/^dependencies \{/m, `dependencies {\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'`)
     // بس معالجات الجوالات، حتى ما يكبر الـ APK
     .replace(/defaultConfig \{/, `defaultConfig {\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }`);
   if (!g.includes("onnxruntime-android") || !g.includes("abiFilters")) throw new Error("ما انضاف المحرك الأصلي: تغيّر build.gradle");
   await writeFile(file, g);
+}
+// المكتبة بدها أندرويد 7 (SDK 24)، والتطبيق بيدعم 6: منتجاوز الشرط، والإضافة نفسها ما بتشغّلها على 6
+const manifest = "android/app/src/main/AndroidManifest.xml";
+let m = await readFile(manifest, "utf8");
+if (!m.includes("overrideLibrary")) {
+  m = m.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ')
+    .replace("</manifest>", '    <uses-sdk tools:overrideLibrary="ai.onnxruntime" />\n</manifest>');
+  if (!m.includes("overrideLibrary") || !m.includes("xmlns:tools")) throw new Error("ما انضاف overrideLibrary");
+  await writeFile(manifest, m);
 }
 console.log("المحرك الأصلي ✔");

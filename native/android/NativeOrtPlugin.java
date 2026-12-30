@@ -20,6 +20,7 @@ public class NativeOrtPlugin extends Plugin {
 
     @PluginMethod
     public void create(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT < 24) { call.reject("android < 7"); return; }
         try {
             String want = call.getString("sha256");
             int threads = threads();
