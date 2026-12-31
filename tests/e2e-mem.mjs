@@ -4,7 +4,7 @@
 //  skip  : منشيل صوت آية من كل خمسة. jump: منشيل صوت ٥ آيات ورا بعض.
 //  repeat: منعيد صوت آية من كل أربعة (إعادة صحيحة، ما لازم تنحسب).
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -118,8 +118,8 @@ const ort = V6 ? createRequire(resolve(`${coreDir}/package.json`))("onnxruntime-
 const realCreate = ort.InferenceSession.create.bind(ort.InferenceSession);
 ort.InferenceSession.create = async (model, o) => {
   const session = await realCreate(model, { ...o, intraOpNumThreads: 1, interOpNumThreads: 1 });
-  // النموذج الأساسي هو يلي حجمه فوق 20 ميجا
-  const kind = model.byteLength > 20e6 ? "stream" : "verifier";
+  // النموذج الأساسي هو يلي حجمه فوق 20 ميجا (المكتبة ممكن تمرّر مسار بدل البايتات)
+  const kind = (typeof model === "string" ? (await stat(model)).size : model.byteLength) > 20e6 ? "stream" : "verifier";
   const run = session.run.bind(session);
   session.run = async (...args) => {
     const t = performance.now();
@@ -253,7 +253,8 @@ function score(scenario, r) {
 }
 
 const result = { engine: ENGINE, rec };
-for (const [condition, scenarios] of [["clean", ["clean", "mutA", "mutB", "skip", "jump", "repeat"]], ["phone", ["clean", "mutA", "skip", "repeat"]]]) {
+const RUNS = process.env.SPEED ? [["clean", ["clean"]]] : [["clean", ["clean", "mutA", "mutB", "skip", "jump", "repeat"]], ["phone", ["clean", "mutA", "skip", "repeat"]]];
+for (const [condition, scenarios] of RUNS) {
   result[condition] = {};
   for (const scenario of scenarios) {
     const measure = condition === "clean" && scenario === "clean";
