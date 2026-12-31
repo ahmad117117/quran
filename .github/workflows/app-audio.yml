@@ -1,0 +1,27 @@
+# فحص التطبيق نفسه بصوت قارئ بدل المايك، على النسختين (tests/app-audio.mjs). ما بينشر شي.
+name: app-audio
+on:
+  push:
+    branches: [test-app]
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [native-engine, engine-v6]
+        reciter: [ar.alafasy, ar.husary]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { path: t }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: "${{ matrix.ref }}", path: app }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci && node scripts/build.mjs
+        working-directory: app
+      - run: cp ../t/tests/app-audio.mjs tests/ && npx playwright install --with-deps chromium && node tests/app-audio.mjs
+        working-directory: app
+        env: { RECITER: "${{ matrix.reciter }}", APP_REF: "${{ matrix.ref }}" }

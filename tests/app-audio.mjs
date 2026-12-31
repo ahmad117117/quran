@@ -1,0 +1,86 @@
+// فحص التطبيق نفسه متل ما بيستعملو القارئ: المتصفح بياخد ملف صوت قارئ بدل المايك، ومنشوف شو صار عالشاشة.
+//  read : الآيات ١–٨ من الملك متل ما هي. المطلوب: يوصل لآخر كلمة بدون ولا علامة حمرا.
+//  jump : منشيل صوت الآية ٤. المطلوب: يعلّم إنو في نطّ ويضل بمكانه.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { extname, join, normalize } from "node:path";
+
+const rec = process.env.RECITER || "ar.alafasy";
+const SCENARIOS = { read: [1, 2, 3, 4, 5, 6, 7, 8], jump: [1, 2, 3, 5, 6, 7, 8] };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+createServer(async (req, res) => {
+  const path = normalize(new URL(req.url, "http://x").pathname).replace(/^\/$/, "/index.html");
+  try { const body = await readFile(join("www", path)); res.writeHead(200, { "Content-Type": types[extname(path)] || "application/octet-stream" }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+}).listen(8766).unref();
+
+const data = JSON.parse(await readFile("www/data.json", "utf8"));
+const first = data.ayahs.findIndex((x) => x[0] === 67 && x[1] === 1) + 1;
+const words = (a) => data.ayahs[first + a - 2][2].split(" ").length;
+for (let a = 1; a <= 8; a++) {
+  const r = await fetch(`https://cdn.islamic.network/quran/audio/128/${rec}/${first + a - 1}.mp3`);
+  if (!r.ok) throw new Error(`ما نزل صوت الآية ${a}`);
+  await writeFile(`/tmp/ayah${a}.mp3`, Buffer.from(await r.arrayBuffer()));
+}
+
+async function run(name, list) {
+  // ٣ ثواني سكوت بالأول، وفاصل نص ثانية بين الآيات
+  const wav = `/tmp/${name}.wav`;
+  const inputs = list.flatMap((a) => ["-i", `/tmp/ayah${a}.mp3`]);
+  const graph = list.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=0.5[a${i}]`).join(";")
+    + `;${list.map((_, i) => `[a${i}]`).join("")}concat=n=${list.length}:v=0:a=1,adelay=3000,apad=pad_dur=6[out]`;
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...inputs, "-filter_complex", graph, "-map", "[out]", "-c:a", "pcm_s16le", "-ar", "48000", wav]);
+  const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wav]).toString());
+
+  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${wav}%noloop`] });
+  const page = await (await browser.newContext({ permissions: ["microphone"] })).newPage();
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") problems.push(m.text().slice(0, 200)); });
+  await page.route(/supabase\.co/, (route) => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" },
+    body: JSON.stringify({ ok: true, messages: [], unread: 0, rating_round: 0, off_mask: 0 }) }));
+  await page.addInitScript(() => {
+    localStorage.setItem("sess", "1");
+    localStorage.setItem("sb", JSON.stringify({ access_token: "t", refresh_token: "r", expires_at: 4e9, user: { id: "u1", email: "test@example.com", user_metadata: { has_pw: true, name: "فحص" } } }));
+  });
+  await page.goto("http://localhost:8766/#/s/67");
+  await page.waitForTimeout(5000);
+  const listening = () => page.waitForFunction(() => /يسمعك|Listening/i.test(document.querySelector("#status")?.textContent || ""), null, { timeout: 180000 });
+  // أول تشغيلة بس لتحميل المحرك، وبعدين منوقّف ونبلّش من جديد حتى يبلّش ملف الصوت من أولو
+  const t0 = Date.now();
+  await page.evaluate(() => document.getElementById("mic").click());
+  await listening();
+  const bootMs = Date.now() - t0;
+  await page.evaluate(() => document.getElementById("mic").click());
+  await page.waitForTimeout(3000);
+  await page.goto("http://localhost:8766/#/");
+  await page.waitForTimeout(500);
+  await page.goto("http://localhost:8766/#/s/67");
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => document.getElementById("mic").click());
+  await listening();
+  await page.waitForTimeout(seconds * 1000);
+  const seen = await page.evaluate(() => {
+    const cur = document.querySelector("#text .cur");
+    return {
+      cur: cur?.dataset.k || null,
+      shown: document.querySelectorAll("#text .shown").length,
+      red: [...document.querySelectorAll("#text .bad")].map((e) => `${e.dataset.k} ${e.dataset.err || ""}`),
+      orange: [...document.querySelectorAll("#text .tash")].map((e) => `${e.dataset.k} ${e.title}`),
+      status: document.querySelector("#status")?.textContent,
+    };
+  });
+  await browser.close();
+  const [, a, w] = (seen.cur || "0:0:0").split(":").map(Number);
+  let reached = w;
+  for (let k = 1; k < a; k++) reached += words(k);
+  let total = 0;
+  for (let k = 1; k <= 8; k++) total += words(k);
+  const out = { engine: process.env.APP_REF, rec, scenario: name, seconds: Math.round(seconds), bootMs, reached: `${reached}/${total}`, ...seen, problems: problems.slice(0, 5) };
+  console.log("RESULT", JSON.stringify(out));
+  return out;
+}
+
+for (const [name, list] of Object.entries(SCENARIOS)) await run(name, list);
