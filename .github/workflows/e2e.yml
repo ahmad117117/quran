@@ -3,10 +3,10 @@ on:
   push:
     branches: [test-audio]
 jobs:
-  # مقارنة المحرك الحالي مع الأحدث (tests/e2e-compare.mjs)
-  verify:
+  # مقارنة أخطاء الحفظ والسرعة بين المحرك الحالي والأحدث (tests/e2e-mem.mjs)
+  mem:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -21,13 +21,12 @@ jobs:
       - run: npm i --no-save --ignore-scripts onnxruntime-node@$(node -p "require('./node_modules/onnxruntime-web/package.json').version")
       - if: matrix.engine == '2.5.1'
         run: node scripts/build.mjs
-      # الإصدار الأحدث بمجلد لحاله: محرك التطبيق ما بيتغيّر
       - if: matrix.engine != '2.5.1'
         run: |
           node scripts/build.mjs --no-model
           mkdir -p /tmp/v6 && cd /tmp/v6 && npm init -y > /dev/null
           npm i --ignore-scripts @tilawa/core@${{ matrix.engine }} onnxruntime-node@1.30.0
-      - run: node tests/e2e-compare.mjs
+      - run: node tests/e2e-mem.mjs
         env: { RECITER: "${{ matrix.reciter }}", ENGINE: "${{ matrix.engine }}", V6_DIR: /tmp/v6 }
   # فحص التطبيق نفسه مع النموذج الحقيقي (إقلاع المحرك مع كاشف التشكيل)، بدون نشر
   app:
