@@ -40,6 +40,10 @@ async function nativeBackend(p, model, name) {
   };
 }
 
+// الـ Worker تبع onnxruntime-web بياخد البايتات يلي منبعتها (transfer) وما بترجع. محرك 3.x بيبعت قطعة
+// من مخزن الصوت تبعو، فبلا نسخة بيتفرّغ المخزن وما بيعود يسمع شي ("detached ArrayBuffer").
+export const copyFeeds = (b) => ({ ...b, run: (feeds) => b.run(Object.fromEntries(Object.entries(feeds).map(([k, t]) => [k, { ...t, data: t.data.slice() }]))) });
+
 export async function ortBackend(ort, model, name, options) {
   const copy = __NATIVE_TEST__ ? model.slice() : null;   // الـ Worker بياخد البايتات وما بترجع
   const p = plugin();
@@ -48,6 +52,6 @@ export async function ortBackend(ort, model, name, options) {
     try { backend = await nativeBackend(p, model, name); }
     catch (e) { why = String(e?.message || e); console.warn("[native] رجعنا للمحرك القديم", why); }
   }
-  backend ??= await wasmBackend(ort, model, name, options);
+  backend ??= copyFeeds(await wasmBackend(ort, model, name, options));
   return __NATIVE_TEST__ ? nativeTest(ort, copy, backend, why) : backend;
 }
