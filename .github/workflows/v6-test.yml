@@ -39,4 +39,5 @@ jobs:
             --ks-pass env:PW --key-pass env:PW --out rattil-test3.apk aligned.apk
       - name: إصدار تجريبي (prerelease بهالمستودع الخاص)
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "v6-test-${{ github.run_number }}" rattil-test3.apk --prerelease --target "${{ github.sha }}" --title "تجربة المحرك 3.1.0 (${{ github.run_number }})" --notes "للتجربة فقط: محرك التسميع 3.1.0. خيار «حاد/عادي/هادي» ما بيأثر على التشكيل بهالنسخة."
+        run: |
+          gh release create "v6-test-${{ github.run_number }}" rattil-test3.apk --prerelease --target "${{ github.sha }}" --title "تجربة المحرك 3.1.0 (${{ github.run_number }})" --notes "للتجربة فقط: محرك التسميع 3.1.0. خيار «حاد/عادي/هادي» ما بيأثر على التشكيل بهالنسخة."
