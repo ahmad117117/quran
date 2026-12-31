@@ -5,12 +5,14 @@ import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
 import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead } from "../src/follow.js";
 
-const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v3.json", import.meta.url)));
+const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v6-45.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
-const engine = createEngine({ reference, model: { frameMs: 40, blankId: 0, tokens: asset.inventory.vocab.map((v) => v.char), backend: { name: "test" },
-  manifest: { inventory: reference.inventoryId, frameMs: 40, states: [], tokens: asset.inventory.vocab.slice(1).map((v) => v.char) } } });
-const ids = Object.fromEntries(asset.inventory.vocab.map((v) => [v.char, v.id]));
-const ayah = (a) => asset.ayahs.find((x) => x.s === 67 && x.a === a).p.split("|").map((p, i, all) => ({ p, end: i === all.length - 1 }));
+const tokens = asset.inventory.compact_tokens;   // المعرّف = الترتيب + 1 ، و 0 فراغ
+const engine = createEngine({ reference, model: { frameMs: 40, blankId: 0, tokens: [...tokens], backend: { name: "test" },
+  manifest: { schema: 3, inventory: reference.inventoryId, frameMs: 40, vocabSize: tokens.length + 1, tokens, stateShapes: [] } } });
+const ids = Object.fromEntries([...tokens].map((c, i) => [c, i + 1]));
+const ayah = (a) => reference.words.filter((w) => w.surah === 67 && w.ayah === a)
+  .map((w, i, all) => ({ p: reference.phonemes.slice(w.start, w.end), end: i === all.length - 1 }));
 
 function recite(words) {
   const s = engine.startMemorization({ surah: 67, fromAyah: 1, toAyah: 8 }, { confirm: { after: "delay", ms: 600 }, minConfidence: 0.7 });
@@ -29,7 +31,7 @@ function recite(words) {
       phonemes: p ? [{ p, start: f, end: f + 1, conf: 0.99 }] : [], posteriors: { k: 1, startFrame: f, nFrames: n, ids: out, probs } }));
     f += n;
   };
-  for (const w of words) { for (const p of [...w.p, "|"]) push(p, 3); if (w.end) push(null, 15); }
+  for (const w of words) { for (const p of w.p) push(p, 3); if (w.end) push(null, 15); }
   see(s.endEvidence());
   return [...bad.values()];
 }

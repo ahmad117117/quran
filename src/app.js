@@ -1068,7 +1068,6 @@ function loadEngine() {
       wasmPaths: new URL("v3/runtime/ort/", location.href).href,
       tier: __TIER__,
       threads,
-      ...(compatOn() && compatNoTash() ? { wordVerifier: false } : {}),
       telemetry: false,
       signal: controller.signal,
     });
@@ -1296,7 +1295,7 @@ const sens = () => (SENS[store.get("sens")] ? store.get("sens") : "mid");   // �
 // كشف التشكيل (Pronunciation Mode): off = مطفي، vowels = الحركات والشدة والمدود، letters = + الحروف المتشابهة، full = + التجويد (غنة/قلقلة/تفخيم)
 const PRON = {
   vowels: ["short_vowel", "madd_natural", "missing_shadda"],
-  letters: ["short_vowel", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin"],
+  letters: ["short_vowel", "madd_natural", "missing_shadda", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin", "consonant_other"],
 };
 // التشكيل (مع الشدة) شغّال دائماً. التجويد (غنة/قلقلة/تفخيم) قيد الصيانة: لرجوعه خلّيها false، واختيار المستخدم القديم محفوظ
 const TAJWEED_MAINT = true;
@@ -1305,6 +1304,8 @@ const tashMode = () => ((compatOn() && compatNoTash()) || flags.off("tashkeel") 
 // المحرك بيحمّل نموذج التحقق (2.2MB) بصمت وإذا فشل بيكمّل بدونه، وساعتها فحص الحركات/الشدة بيطلّع أخطاء كاذبة.
 // فنفعّل التشكيل بس إذا النموذج فعلاً محمّل.
 // عتبات متحفّظة: ما منعلن خطأ تشكيل أو تجويد إلا لما المحرك يكون واثق. ما بتأثر على السرعة.
+// تنبيه (محرك 3.x): المحرك الجديد إلو بوابة حكم معايَرة من صاحبو، وما بياخد من هون غير الأصناف (classes).
+// يعني أرقام TASH و TASH_LVL ما إلها أثر بهالنسخة.
 const TASH = {
   // القيم مقيسة على ٤ قرّاء متقنين (٣٧٠٠ كلمة، tests/e2e-verify.mjs بفرع test-audio)
   slipNeed: 6,             // كم لازم الصوت المسموع يتفوّق على المكتوب. مقيس: ٦ بدل ٥ نزّلت ظلم الحركات والحروف من ٣٠ لـ١١ (٧٤٠٠ كلمة، tests/e2e-compare.mjs)
@@ -1321,11 +1322,14 @@ const TASH_LVL = { sharp: { slipNeed: 4, minConf: 0.65 }, normal: TASH, calm: { 
 const tashLevel = () => (TASH_LVL[store.get("tashlvl")] ? store.get("tashlvl") : "normal");
 // حروف صعبة على القارئ (لثغة مثلاً): ما منحاسبه عليها
 const HARD = { "ر": "رغويلء", "س": "سثشص", "ص": "صسث", "ذ": "ذدزظ", "ث": "ثسفت", "ق": "قكءغ", "غ": "غرخ", "ظ": "ظزذض", "ض": "ضدظ" };
+// رموز المحرك 3.x فيها أشكال للحرف نفسه (مفخّم، غنّة، قلقلة): منرجّعها لحرفها
+const PH_BASE = { "ɫ": "ل", "ʀ": "ر", "ŋ": "ن", "ɱ": "م", Q: "ق", T: "ط", B: "ب", J: "ج", D: "د" };
+const plainPh = (s) => (typeof s === "string" ? s.replace(/[|§]/g, "").replace(/[ɫʀŋɱQTBJD]/g, (c) => PH_BASE[c]) : s);
 const hardSet = () => new Set([...(store.get("hard") || "")].filter((c) => HARD[c]));
 function forgiven(e, word = "") {
   const hard = hardSet();
   if (e.errorClass === "tafkheem" && hard.has("ر") && word.includes("ر")) return true;
-  const want = e.expected?.replaceAll("|", ""), got = e.observed?.replaceAll("|", "");
+  const want = plainPh(e.expected), got = plainPh(e.observed);
   if (!want || !got || ![...want].some((c) => hard.has(c))) return false;
   const re = want.replace(/(.)\1*/gu, (run, c) => (hard.has(c) ? `[${HARD[c]}]*` : run.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   return new RegExp(`^${re}$`, "u").test(got);
@@ -1353,7 +1357,7 @@ function pronPolicy(full) {
   if (off.has("aarid")) by[5] = null; else delete by[5];
   return { ...level, classes, maddShortByClass: by };
 }
-const hasVerifier = (tilawa) => !!tilawa?.model?.wordVerifier;
+const hasVerifier = (tilawa) => !!tilawa?.model?.verifier;
 const policyFor = (tilawa) => {
   const p = { confirm: { after: "delay", ms: SENS[sens()].ms }, minConfidence: SENS[sens()].c, ...compatPolicy() };
   const m = tashMode();
@@ -1362,8 +1366,8 @@ const policyFor = (tilawa) => {
   }
   return p;
 };
-// رموز المحرك: a/i/u حركات قصيرة، A/I/U مدود، ~ شدّة. بنقارن المكتوب بالمسموع ونحكي الفرق بالعربي.
-const PH_NAME = { a: "فتحة", i: "كسرة", u: "ضمة", A: "مد بالألف", I: "مد بالياء", U: "مد بالواو", "~": "شدّة" };
+// رموز المحرك: a/i/u حركات قصيرة، ā/ī/ū مدود. بنقارن المكتوب بالمسموع ونحكي الفرق بالعربي.
+const PH_NAME = { a: "فتحة", i: "كسرة", u: "ضمة", "ā": "مد بالألف", "ī": "مد بالياء", "ū": "مد بالواو" };
 const phName = (x) => [...x].map((c) => PH_NAME[c] || c).join(" ");
 function tashDetail(e) {
   try {
@@ -1373,9 +1377,14 @@ function tashDetail(e) {
       const want = ex.min === ex.max ? num(ex.min) : `${num(ex.min)}–${num(ex.max)}`;
       return t("tashMaddDetail", num(Math.round(held * 10) / 10), want);
     }
-    if (["ghunna", "qalqalah", "tafkheem"].includes(e.errorClass)) return "";   // قيمها "held"/"nasal" مو رموز صوتية
-    const a = e.expected, b = e.observed;
-    if (typeof a !== "string" || typeof b !== "string" || a === b) return "";
+    // بالشدة المسموع بيجي مع الكلمات المجاورة، فالمقارنة بتطلع غلط: منكتفي باسم الخطأ
+    if (["ghunna", "qalqalah", "tafkheem", "missing_shadda"].includes(e.errorClass)) return "";
+    let a = plainPh(e.expected);
+    const b = plainPh(e.observed);
+    if (typeof a !== "string" || typeof b !== "string") return "";
+    // عند الوقف بتسقط حركة آخر الكلمة: مو فرق
+    if (/[aiu]$/.test(a) && !/[aiu]$/.test(b)) a = a.slice(0, -1);
+    if (a === b) return "";
     let pre = 0;
     while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
     let suf = 0;
@@ -1384,7 +1393,7 @@ function tashDetail(e) {
       const at = [...a].findIndex((c, i) => c !== b[i]);
       return at < 0 || !b[at] ? "" : t("tashSwap", `«${b[at]}»`, `«${a[at]}»`);
     }
-    const marks = (x) => x.replace(/[^aiuAIU~]/g, "");
+    const marks = (x) => x.replace(/[^aiuāīū]/g, "");
     const want = marks(a.slice(pre, a.length - suf)), got = marks(b.slice(pre, b.length - suf));
     if (want === got) return "";
     if (!got) return t("tashMissing", phName(want));

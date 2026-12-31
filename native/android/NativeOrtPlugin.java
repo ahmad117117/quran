@@ -1,7 +1,7 @@
 package com.tasmee.quran;
 
 // تشغيل نموذج التسميع بمكتبة ONNX الأصلية (أكتر من نواة) بدل WebAssembly جوّا الـ WebView.
-// نفس ملف النموذج تماماً. حالات النموذج (new_*) بتضل هون، وما بيمرّ على الجسر إلا الصوت والنتيجة.
+// نفس ملف النموذج تماماً. حالات النموذج (state_out_*) بتضل هون، وما بيمرّ على الجسر إلا الصوت والنتيجة.
 import ai.onnxruntime.*;
 import android.util.Base64;
 import com.getcapacitor.*;
@@ -79,7 +79,7 @@ public class NativeOrtPlugin extends Plugin {
                 JSArray dims = new JSArray();
                 for (long x : info.getShape()) dims.put(x);
                 o.put("dims", dims);
-                if (e.getKey().startsWith("new_")) {
+                if (e.getKey().startsWith("state_out_")) {
                     keep = true;
                     o.put("ref", key + "/" + e.getKey());
                 } else {
@@ -127,17 +127,20 @@ public class NativeOrtPlugin extends Plugin {
     private byte[] findModel(String sha) throws Exception {
         String root = "public/v3/models";
         for (String name : getContext().getAssets().list(root))
-            for (String version : getContext().getAssets().list(root + "/" + name)) {
-                ByteArrayOutputStream all = new ByteArrayOutputStream();
-                try (InputStream s = getContext().getAssets().open(root + "/" + name + "/" + version + "/model.onnx")) {
-                    byte[] part = new byte[1 << 16];
-                    for (int n; (n = s.read(part)) > 0; ) all.write(part, 0, n);
+            for (String version : getContext().getAssets().list(root + "/" + name))
+                // الأساسي اسمو model.onnx ونموذج التحقق verifier.onnx
+                for (String file : getContext().getAssets().list(root + "/" + name + "/" + version)) {
+                    if (!file.endsWith(".onnx")) continue;
+                    ByteArrayOutputStream all = new ByteArrayOutputStream();
+                    try (InputStream s = getContext().getAssets().open(root + "/" + name + "/" + version + "/" + file)) {
+                        byte[] part = new byte[1 << 16];
+                        for (int n; (n = s.read(part)) > 0; ) all.write(part, 0, n);
+                    }
+                    byte[] bytes = all.toByteArray();
+                    StringBuilder hex = new StringBuilder();
+                    for (byte x : MessageDigest.getInstance("SHA-256").digest(bytes)) hex.append(String.format("%02x", x & 255));
+                    if (hex.toString().equals(sha)) return bytes;
                 }
-                byte[] bytes = all.toByteArray();
-                StringBuilder hex = new StringBuilder();
-                for (byte x : MessageDigest.getInstance("SHA-256").digest(bytes)) hex.append(String.format("%02x", x & 255));
-                if (hex.toString().equals(sha)) return bytes;
-            }
         return null;
     }
 

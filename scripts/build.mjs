@@ -21,11 +21,12 @@ await mkdir("www/v3/reference", { recursive: true });
 await mkdir("www/v3/runtime/ort", { recursive: true });
 
 // النص العثماني (Tanzil) بنفس ترقيم الكلمات الذي يستعمله المحرك
-const ref = JSON.parse(await readFile(`${core}/assets/ref-v3.json`, "utf8"));
+const ref = JSON.parse(await readFile(`${core}/assets/ref-v6-45.json`, "utf8"));
 const surahs = SurahList.slice(1, 115).map((s) => s[4]);
 const data = {
   notice: "Tanzil Quran Text, Copyright (C) 2007-2021 Tanzil Project. License: Creative Commons Attribution 3.0. https://tanzil.net",
-  ayahs: ref.ayahs.map((a) => [a.s, a.a, a.w.join(" ")]),
+  // المرجع الجديد مضغوط: قاموس كلمات، وكل آية أرقام كلماتها. النص نفسه حرف بحرف متل القديم.
+  ayahs: ref.packedAyahs.map(([s, a, words]) => [s, a, words.map((i) => ref.dict[i][0]).join(" ")]),
   surahs,
   pages: PageList.slice(1, 606), // أول آية (ترقيم عام يبدأ من 1) لكل صفحة
   juz: JuzList.slice(1, 31),
@@ -33,7 +34,8 @@ const data = {
 };
 await writeFile("www/data.json", JSON.stringify(data));
 
-await copyFile(`${core}/assets/ref-v3.json`, "www/v3/reference/ref-v3.json");
+// اسم المجلد "v3" بس اسم (التطبيق والإضافة الأصلية بيدوروا عليه)، وجواته ملفات محرك 3.x
+await copyFile(`${core}/assets/ref-v6-45.json`, "www/v3/reference/ref-v6-45.json");
 for (const f of await readdir(ortDir))
   if (/^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/.test(f)) await copyFile(`${ortDir}/${f}`, `www/v3/runtime/ort/${f}`);
 await copyFile(`${ortDir}/ort.all.bundle.min.mjs`, "www/v3/runtime/ort/ort.all.bundle.min.mjs");
@@ -83,16 +85,6 @@ await writeFile("www/licenses.txt", licenseTexts.join("\n\n\n"));
 
 const ortExternal = { name: "ort-external", setup(b) { b.onResolve({ filter: /^onnxruntime-web\/all$/ }, () => ({ path: "./v3/runtime/ort/ort.all.bundle.min.mjs", external: true })); } };
 
-// كاشف التشكيل بيمرّ على src/verifier.js (مراجعة تانية قبل الإنذار)
-let checked = false;
-const doubleCheck = { name: "double-check", setup(b) {
-  b.onResolve({ filter: /^\.\/runtime\/word-verifier\.js$/ }, (a) => {
-    if (!/@tilawa[\\/]core[\\/]dist[\\/]web\.js$/.test(a.importer)) return;
-    checked = true;
-    return { path: resolve("src/verifier.js") };
-  });
-} };
-
 // المحرك الأصلي على أندرويد: استيراد ortBackend تبع المكتبة بيتحوّل لـ src/native-ort.js (وهو بيرجع للقديم لحاله)
 let swapped = 0;
 const nativeOrt = { name: "native-ort", setup(b) {
@@ -106,7 +98,7 @@ const nativeOrt = { name: "native-ort", setup(b) {
 // حزمة واحدة: تصغير (minify) فقط، بدون أي تعتيم أو تشفير. (نفس طريقة النسخة الأولى السريعة)
 await build({
   entryPoints: ["src/app.js"], bundle: true, format: "esm", minify: true,
-  plugins: [ortExternal, doubleCheck, nativeOrt],
+  plugins: [ortExternal, nativeOrt],
   outfile: "www/app.js",
   define: {
     __TIER__: JSON.stringify(tierName),
@@ -118,8 +110,7 @@ await build({
   },
 });
 
-if (swapped < 2) throw new Error("المحرك الأصلي ما انربط: تغيّرت ملفات المكتبة");
-if (!checked) throw new Error("مراجعة التشكيل ما انربطت: تغيّر ملف المحرك web.js");
+if (swapped < 1) throw new Error("المحرك الأصلي ما انربط: تغيّرت ملفات المكتبة");
 
 // tilawa.dev حذف نماذج v3 (صدرت المكتبة 3.0.0). فإذا التنزيل فشل منطلع النموذج نفسه من آخر إصدار منشور إلنا،
 // وبكل الحالات منتأكد من الـ sha256.
@@ -151,8 +142,8 @@ async function openRelease() {
 async function addModel(rel, hash) {
   let bytes;
   try {
-    console.log("تنزيل النموذج:", "https://tilawa.dev/v3/" + rel);
-    const res = await fetch("https://tilawa.dev/v3/" + rel);
+    console.log("تنزيل النموذج:", "https://tilawa.dev/v6/" + rel);
+    const res = await fetch("https://tilawa.dev/v6/" + rel);
     if (!res.ok) throw new Error(String(res.status));
     bytes = Buffer.from(await res.arrayBuffer());
   } catch (e) {
@@ -169,8 +160,7 @@ async function addModel(rel, hash) {
 if (!noModel) {
   const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
   await addModel(tier.base + tier.manifest.file, tier.sha256);
-  // نموذج التحقق من الكلمة (V5 word verifier، 2.2MB): هو اللي بيفحص الحركات (فتحة/كسرة/ضمة) والشدة داخل الكلمة.
-  // بدونه وضع النطق بيشتغل بنص قوته. المحرك بيجيبه من <assetBase>/models/... فنحطه بنفس المسار.
+  // نموذج التحقق (13.7MB): إلزامي بمحرك 3.x، هو اللي بيحكم على أخطاء الحفظ والتشكيل
   const vf = MODEL_REGISTRY.verifier;
   if (vf) await addModel(vf.base + vf.file, vf.sha256);
 }

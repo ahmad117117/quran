@@ -27,7 +27,7 @@ async function replay(backend, m) {
     const a = performance.now();
     const out = await backend.run(copy({ ...x, ...states }));
     ms += performance.now() - a;
-    states = Object.fromEntries(Object.keys(m.zero).map((k) => [k, out[`new_${k}`]]));
+    states = Object.fromEntries(Object.keys(m.zero).map((k) => [k, out[k.replace("state_in_", "state_out_")]]));
     outs.push(out);
   }
   return { outs, ms: ms / m.inputs.length };
@@ -48,13 +48,14 @@ async function check() {
       const a = await replay(m.native, m), b = await replay(old, m);
       await old.release();
       let frames = 0, diff = 0, max = 0;
+      const main = m.main ? "stream_phonemes" : "verifier_phonemes";
       a.outs.forEach((o, i) => {
-        const x = o.log_probs.data, y = b.outs[i].log_probs.data, v = o.log_probs.dims.at(-1);
+        const x = o[main].data, y = b.outs[i][main].data, v = o[main].dims.at(-1);
         for (let at = 0; at < x.length; at += v) { frames++; if (best(x, at, v) !== best(y, at, v)) diff++; }
         for (const k of Object.keys(o)) {
-          if (k.startsWith("new_") || o[k].type !== "float32") continue;
+          if (k.startsWith("state_out_") || o[k].type !== "float32") continue;
           const p = o[k].data, q = b.outs[i][k].data;
-          for (let j = 0; j < p.length; j++) max = Math.max(max, Math.abs(k.endsWith("log_probs") ? Math.exp(p[j]) - Math.exp(q[j]) : p[j] - q[j]));
+          for (let j = 0; j < p.length; j++) max = Math.max(max, Math.abs(/_phonemes$|^vad_probs$/.test(k) ? Math.exp(p[j]) - Math.exp(q[j]) : p[j] - q[j]));
         }
       });
       lines.push(`${m.main ? "التسميع" : "التشكيل"}: اختلف ${diff} من ${frames} · أكبر فرق ${max.toFixed(4)} · أصلي ${a.ms.toFixed(0)}ms / قديم ${b.ms.toFixed(0)}ms`);
@@ -75,8 +76,8 @@ export function nativeTest(ort, bytes, backend, why) {
       // ننسخ قبل التشغيل: الـ Worker بياخد البايتات وما بترجع
       if (!warm) {   // أول تشغيلة تسخين بأصفار: منها منعرف شكل الحالات
         warm = true;
-        m.main = !!feeds.x;
-        if (m.main) for (const [k, t] of Object.entries(feeds)) if (k !== "x") m.zero[k] = { type: t.type, dims: t.dims, data: t.data.slice() };
+        m.main = !!feeds.fbank;   // نموذج التحقق ما إلو تسخين ولا حالات
+        if (m.main) for (const [k, t] of Object.entries(feeds)) if (k !== "fbank") m.zero[k] = { type: t.type, dims: t.dims, data: t.data.slice() };
         return backend.run(feeds);
       }
       if (m.inputs.length < (m.main ? 40 : 10)) {
