@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         ref: [native-engine, engine-v6]
-        reciter: [ar.alafasy, ar.husary]
+        reciter: [ar.alafasy, ar.husary, ar.minshawi, ar.hudhaify]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { path: t }

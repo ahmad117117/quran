@@ -1,7 +1,6 @@
 // فحص التطبيق نفسه متل ما بيستعملو القارئ: المتصفح بياخد ملف صوت قارئ بدل المايك، ومنشوف شو صار عالشاشة.
-//  read : الآيات ١–٨ من الملك متل ما هي. المطلوب: يوصل لآخر كلمة بدون ولا علامة حمرا.
-//  jump : منشيل صوت الآية ٤. المطلوب: يعلّم إنو في نطّ ويضل بمكانه.
-//  jump5: منشيل الآيات ٤–٨ ومنكمّل من ٩. المطلوب نفسو.
+//  إعادة الآية: الآيات ١–٤ من الرحمن والأعلى، مرة متل ما هي ومرة بإعادة الآية ٢. المطلوب: ولا علامة حمرا.
+//  منسجّل كل كلمة صارت حمرا ولو لحظة (القارئ بيسمع الزمور حتى لو انمحت بعدين).
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
@@ -9,7 +8,10 @@ import { execFileSync } from "node:child_process";
 import { extname, join, normalize } from "node:path";
 
 const rec = process.env.RECITER || "ar.alafasy";
-const SCENARIOS = { jump5: [1, 2, 3, 9, 10, 11, 12] };
+const SCENARIOS = { plain: [1, 2, 3, 4], repeat: [1, 2, 2, 3, 4] };
+const SURAHS = [55, 87];
+// متل الموبايل: نطاق ضيّق وصدى خفيف
+const FILTERS = { clean: "anull", phone: "highpass=f=100,lowpass=f=6000,aecho=0.8:0.7:30:0.25" };
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
 createServer(async (req, res) => {
   const path = normalize(new URL(req.url, "http://x").pathname).replace(/^\/$/, "/index.html");
@@ -18,8 +20,8 @@ createServer(async (req, res) => {
 }).listen(8766).unref();
 
 const data = JSON.parse(await readFile("www/data.json", "utf8"));
-const first = data.ayahs.findIndex((x) => x[0] === 67 && x[1] === 1) + 1;
-const words = (a) => data.ayahs[first + a - 2][2].split(" ").length;
+const firstOf = (s) => data.ayahs.findIndex((x) => x[0] === s && x[1] === 1) + 1;
+const words = (s, a) => data.ayahs[firstOf(s) + a - 2][2].split(" ").length;
 // التنزيل أحياناً بينقطع: منجرّب ٤ مرات
 async function download(url) {
   for (let i = 1; ; i++) {
@@ -33,14 +35,14 @@ async function download(url) {
     }
   }
 }
-for (let a = 1; a <= 12; a++) await writeFile(`/tmp/ayah${a}.mp3`, await download(`https://cdn.islamic.network/quran/audio/128/${rec}/${first + a - 1}.mp3`));
+for (const s of SURAHS) for (let a = 1; a <= 4; a++) await writeFile(`/tmp/s${s}a${a}.mp3`, await download(`https://cdn.islamic.network/quran/audio/128/${rec}/${firstOf(s) + a - 1}.mp3`));
 
-async function run(name, list) {
+async function run(s, name, list, condition) {
   // ٣ ثواني سكوت بالأول، وفاصل نص ثانية بين الآيات
-  const wav = `/tmp/${name}.wav`;
-  const inputs = list.flatMap((a) => ["-i", `/tmp/ayah${a}.mp3`]);
+  const wav = `/tmp/${s}-${name}-${condition}.wav`;
+  const inputs = list.flatMap((a) => ["-i", `/tmp/s${s}a${a}.mp3`]);
   const graph = list.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=0.5[a${i}]`).join(";")
-    + `;${list.map((_, i) => `[a${i}]`).join("")}concat=n=${list.length}:v=0:a=1,adelay=3000,apad=pad_dur=6[out]`;
+    + `;${list.map((_, i) => `[a${i}]`).join("")}concat=n=${list.length}:v=0:a=1,${FILTERS[condition]},adelay=3000,apad=pad_dur=6[out]`;
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...inputs, "-filter_complex", graph, "-map", "[out]", "-c:a", "pcm_s16le", "-ar", "48000", wav]);
   const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wav]).toString());
 
@@ -55,7 +57,7 @@ async function run(name, list) {
     localStorage.setItem("sess", "1");
     localStorage.setItem("sb", JSON.stringify({ access_token: "t", refresh_token: "r", expires_at: 4e9, user: { id: "u1", email: "test@example.com", user_metadata: { has_pw: true, name: "فحص" } } }));
   });
-  await page.goto("http://localhost:8766/#/s/67");
+  await page.goto(`http://localhost:8766/#/s/${s}`);
   await page.waitForTimeout(5000);
   const listening = () => page.waitForFunction(() => /يسمعك|Listening/i.test(document.querySelector("#status")?.textContent || ""), null, { timeout: 180000 });
   // أول تشغيلة بس لتحميل المحرك، وبعدين منوقّف ونبلّش من جديد حتى يبلّش ملف الصوت من أولو
@@ -67,8 +69,17 @@ async function run(name, list) {
   await page.waitForTimeout(3000);
   await page.goto("http://localhost:8766/#/");
   await page.waitForTimeout(500);
-  await page.goto("http://localhost:8766/#/s/67");
+  await page.goto(`http://localhost:8766/#/s/${s}`);
   await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    window.__ever = { red: [], orange: [] };
+    const note = (list, v) => { if (!list.includes(v)) list.push(v); };
+    new MutationObserver((ms) => { for (const m of ms) {
+      const e = m.target;
+      if (e.classList?.contains("bad")) note(__ever.red, `${e.dataset.k} ${e.dataset.err || ""}`);
+      if (e.classList?.contains("tash")) note(__ever.orange, e.dataset.k);
+    } }).observe(document.querySelector("#text"), { subtree: true, attributes: true, attributeFilter: ["class"] });
+  });
   await page.evaluate(() => document.getElementById("mic").click());
   await listening();
   await page.waitForTimeout(seconds * 1000);
@@ -80,17 +91,19 @@ async function run(name, list) {
       red: [...document.querySelectorAll("#text .bad")].map((e) => `${e.dataset.k} ${e.dataset.err || ""}`),
       orange: [...document.querySelectorAll("#text .tash")].map((e) => `${e.dataset.k} ${e.title}`),
       status: document.querySelector("#status")?.textContent,
+      everRed: window.__ever.red,
+      everOrange: window.__ever.orange,
     };
   });
   await browser.close();
   const [, a, w] = (seen.cur || "0:0:0").split(":").map(Number);
   let reached = w;
-  for (let k = 1; k < a; k++) reached += words(k);
+  for (let k = 1; k < a; k++) reached += words(s, k);
   let total = 0;
-  for (let k = 1; k <= 12; k++) total += words(k);
-  const out = { engine: process.env.APP_REF, rec, scenario: name, seconds: Math.round(seconds), bootMs, reached: `${reached}/${total}`, ...seen, problems: problems.slice(0, 5) };
+  for (let k = 1; k <= 4; k++) total += words(s, k);
+  const out = { engine: process.env.APP_REF, rec, surah: s, scenario: name, condition, seconds: Math.round(seconds), bootMs, reached: `${reached}/${total}`, ...seen, problems: problems.slice(0, 5) };
   console.log("RESULT", JSON.stringify(out));
   return out;
 }
 
-for (const [name, list] of Object.entries(SCENARIOS)) await run(name, list);
+for (const surah of SURAHS) for (const condition of Object.keys(FILTERS)) for (const [name, list] of Object.entries(SCENARIOS)) await run(surah, name, list, condition);
