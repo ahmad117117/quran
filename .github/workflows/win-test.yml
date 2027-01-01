@@ -14,7 +14,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node scripts/build.mjs
-        env: { TIER: full, BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
+        env: { TIER: full, DIAG: "1", BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
       - run: npx playwright install --with-deps chromium && node tests/ui.mjs
   windows:
     needs: check
@@ -33,7 +33,7 @@ jobs:
         working-directory: app
       - run: node scripts/build.mjs
         working-directory: app
-        env: { TIER: full, BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
+        env: { TIER: full, DIAG: "1", BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
       - run: node ../t/tests/win-identity.mjs
         working-directory: app
       - run: npm run win
@@ -48,4 +48,4 @@ jobs:
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "win-test3-${{ github.run_number }}" dist/Rattil-Test3.exe --prerelease --target "$(git rev-parse HEAD)" --title "ويندوز - تجربة المحرك 3.1.0 (${{ github.run_number }})" --notes "للتجربة فقط. بتنزل جنب النسخة الأصلية."
+          gh release create "win-test3-${{ github.run_number }}" dist/Rattil-Test3-diag.exe --prerelease --target "$(git rev-parse HEAD)" --title "ويندوز - تجربة 3 مع التشخيص (${{ github.run_number }})" --notes "للتجربة فقط. بتنزل فوق «رتل تجربة 3» وجنب النسخة الأصلية. فيها مربّع حالة وزر «احفظ تقرير»."

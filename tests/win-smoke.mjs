@@ -74,6 +74,20 @@ const seen = await page.evaluate(() => ({
   isolated: crossOriginIsolated,
   cores: navigator.hardwareConcurrency,
 }));
+// مربّع التشخيص: لازم يظهر بدون خطأ، وزر «احفظ تقرير» لازم يكتب ملف فيه الصوت والسجلّ
+const panel = await page.evaluate(() => document.getElementById("diag")?.textContent || null);
+const saved = resolve("rattil-diag.wav");
+await app.evaluate(({ session }, path) => session.defaultSession.once("will-download", (_e, item) => item.setSavePath(path)), saved);
+await page.evaluate(() => document.querySelector("#diag button").click());
+let report = null;
+for (let i = 0; i < 20 && !report; i++) {
+  await page.waitForTimeout(500);
+  try {
+    const bytes = await readFile(saved);
+    const at = bytes.lastIndexOf("rlog");
+    report = JSON.parse(bytes.subarray(at + 8, at + 8 + bytes.readUInt32LE(at + 4)).toString("utf8"));
+  } catch {}
+}
 const userData = await app.evaluate(({ app }) => app.getPath("userData"));
 await app.close();
 
@@ -81,7 +95,9 @@ const [, a, w] = (seen.cur || "0:0:0").split(":").map(Number);
 let reached = w, total = 0;
 for (let k = 1; k < a; k++) reached += words(k);
 for (const k of AYAHS) total += words(k);
-console.log("RESULT", JSON.stringify({ exe, userData, bootMs, reached: `${reached}/${total}`, ...seen, errors, logs: logs.slice(0, 8) }));
+console.log("RESULT", JSON.stringify({ exe, userData, panel, report: report && { in: report.in, done: report.done, error: report.error, events: report.events.length, ticks: report.ticks.length }, bootMs, reached: `${reached}/${total}`, ...seen, errors, logs: logs.slice(0, 8) }));
 assert.ok(reached >= total - 1, "التطبيق ما لحق القراءة");
 assert.equal(seen.red.length, 0, "طلعت علامة حمرا على قراءة صحيحة");
 assert.equal(errors.length, 0, "في أخطاء بالصفحة");
+assert.ok(panel && !panel.includes("⛔"), "مربّع التشخيص ما ظهر أو فيه خطأ");
+assert.ok(report && report.in > 10 && report.done > 10 && report.events.length > 0 && !report.error, "ملف التقرير ناقص");

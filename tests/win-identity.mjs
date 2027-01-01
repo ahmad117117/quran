@@ -8,7 +8,7 @@ pkg.productName = name;
 pkg.version = "1.3.60000";   // أعلى من أي إصدار منشور (ويندوز ما بيقبل رقم فوق 65535)
 pkg.build.appId = "com.tasmee.quran.test3";
 pkg.build.productName = name;
-pkg.build.win.artifactName = "Rattil-Test3.exe";
+pkg.build.win.artifactName = "Rattil-Test3-diag.exe";
 pkg.build.nsis.shortcutName = name;
 await writeFile("package.json", JSON.stringify(pkg, null, 2));
 
