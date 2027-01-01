@@ -11,7 +11,9 @@ import { dirname, join, resolve } from "node:path";
 import { PageList, SurahList, JuzList } from "quran-meta/hafs";
 import { MODEL_REGISTRY } from "@tilawa/core";
 
-const tierName = process.env.TIER || "lite"; // lite للموبايل (25MB) ، full للكمبيوتر (68MB)
+const tierName = process.env.TIER || "lite"; // lite للموبايل ، full للكمبيوتر
+// محرك 3.x ما فيه إلا نموذج lite (25MB): إذا المطلوب مو موجود (full للكمبيوتر) مناخد الموجود
+const modelTier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName) ?? MODEL_REGISTRY.tiers[0];
 const noModel = process.argv.includes("--no-model");
 const core = "node_modules/@tilawa/core";
 const ortDir = "node_modules/onnxruntime-web/dist";
@@ -101,7 +103,7 @@ await build({
   plugins: [ortExternal, nativeOrt],
   outfile: "www/app.js",
   define: {
-    __TIER__: JSON.stringify(tierName),
+    __TIER__: JSON.stringify(modelTier.tier),
     __NATIVE_TEST__: JSON.stringify(process.env.NATIVE_TEST === "1"),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
     __SITE__: JSON.stringify((process.env.SITE_URL || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE
@@ -158,8 +160,7 @@ async function addModel(rel, hash) {
 }
 
 if (!noModel) {
-  const tier = MODEL_REGISTRY.tiers.find((t) => t.tier === tierName);
-  await addModel(tier.base + tier.manifest.file, tier.sha256);
+  await addModel(modelTier.base + modelTier.manifest.file, modelTier.sha256);
   // نموذج التحقق (13.7MB): إلزامي بمحرك 3.x، هو اللي بيحكم على أخطاء الحفظ والتشكيل
   const vf = MODEL_REGISTRY.verifier;
   if (vf) await addModel(vf.base + vf.file, vf.sha256);
