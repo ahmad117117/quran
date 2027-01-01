@@ -104,6 +104,7 @@ await build({
   outfile: "www/app.js",
   define: {
     __TIER__: JSON.stringify(modelTier.tier),
+    __DIAG__: JSON.stringify(process.env.DIAG === "1"),
     __NATIVE_TEST__: JSON.stringify(process.env.NATIVE_TEST === "1"),
     __BUILD__: JSON.stringify(process.env.BUILD_NUMBER || "0"),
     __SITE__: JSON.stringify((process.env.SITE_URL || "https://app.rattil-alagha.workers.dev").replace(/\/+$/, "")),   // رابط صفحة التحميل (اختياري). فاضي = DL_BASE

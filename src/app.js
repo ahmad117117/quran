@@ -3,6 +3,7 @@ import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { ask, tell, colorSelects } from "./ui.js";
 import { createSurahStats } from "./surah-stats.js";
+import { diagAttach } from "./diag.js";
 import { liveUpdate, otaStaged, applyOta, appReady } from "./update.js";
 import { createWird } from "./wird.js";
 import { createReview } from "./review.js";
@@ -1556,6 +1557,8 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared, keepClips = f
     { surah: seg.surah, fromAyah, toAyah: seg.toAyah },
     policyFor(tilawa),
   );
+  // نسخة التشخيص بس (DIAG=1)
+  if (__DIAG__) diagAttach(session, { surah: seg.surah, fromAyah, toAyah: seg.toAyah, compat: compatOn(), tash: tashMode() });
   const lastAyah = ayahs[firstOfSurah[seg.surah] + seg.toAyah - 1];
   const me = { session, index, mistakes, seg, fromAyah, mic: null, timer: null, viewHash: viewHash(), reached: null, far: null, drift: null, lastConfirmedAt: 0, errMode: errMode(), log: new Map() };
 
