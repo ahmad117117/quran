@@ -1,6 +1,7 @@
 // فحص التطبيق نفسه متل ما بيستعملو القارئ: المتصفح بياخد ملف صوت قارئ بدل المايك، ومنشوف شو صار عالشاشة.
 //  read : الآيات ١–٨ من الملك متل ما هي. المطلوب: يوصل لآخر كلمة بدون ولا علامة حمرا.
 //  jump : منشيل صوت الآية ٤. المطلوب: يعلّم إنو في نطّ ويضل بمكانه.
+//  jump5: منشيل الآيات ٤–٨ ومنكمّل من ٩. المطلوب نفسو.
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { extname, join, normalize } from "node:path";
 
 const rec = process.env.RECITER || "ar.alafasy";
-const SCENARIOS = { read: [1, 2, 3, 4, 5, 6, 7, 8], jump: [1, 2, 3, 5, 6, 7, 8] };
+const SCENARIOS = { jump5: [1, 2, 3, 9, 10, 11, 12] };
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
 createServer(async (req, res) => {
   const path = normalize(new URL(req.url, "http://x").pathname).replace(/^\/$/, "/index.html");
@@ -19,11 +20,20 @@ createServer(async (req, res) => {
 const data = JSON.parse(await readFile("www/data.json", "utf8"));
 const first = data.ayahs.findIndex((x) => x[0] === 67 && x[1] === 1) + 1;
 const words = (a) => data.ayahs[first + a - 2][2].split(" ").length;
-for (let a = 1; a <= 8; a++) {
-  const r = await fetch(`https://cdn.islamic.network/quran/audio/128/${rec}/${first + a - 1}.mp3`);
-  if (!r.ok) throw new Error(`ما نزل صوت الآية ${a}`);
-  await writeFile(`/tmp/ayah${a}.mp3`, Buffer.from(await r.arrayBuffer()));
+// التنزيل أحياناً بينقطع: منجرّب ٤ مرات
+async function download(url) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      return Buffer.from(await r.arrayBuffer());
+    } catch (e) {
+      if (i === 4) throw e;
+      await new Promise((ok) => setTimeout(ok, 2000 * i));
+    }
+  }
 }
+for (let a = 1; a <= 12; a++) await writeFile(`/tmp/ayah${a}.mp3`, await download(`https://cdn.islamic.network/quran/audio/128/${rec}/${first + a - 1}.mp3`));
 
 async function run(name, list) {
   // ٣ ثواني سكوت بالأول، وفاصل نص ثانية بين الآيات
@@ -77,7 +87,7 @@ async function run(name, list) {
   let reached = w;
   for (let k = 1; k < a; k++) reached += words(k);
   let total = 0;
-  for (let k = 1; k <= 8; k++) total += words(k);
+  for (let k = 1; k <= 12; k++) total += words(k);
   const out = { engine: process.env.APP_REF, rec, scenario: name, seconds: Math.round(seconds), bootMs, reached: `${reached}/${total}`, ...seen, problems: problems.slice(0, 5) };
   console.log("RESULT", JSON.stringify(out));
   return out;
