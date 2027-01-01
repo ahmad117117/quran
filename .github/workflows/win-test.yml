@@ -1,0 +1,51 @@
+# نسخة تجربة ويندوز من فرع engine-v6: تطبيق منفصل «رتل تجربة 3»، وما بتوصل للمستخدمين
+name: win-test
+on:
+  push:
+    branches: [test-win]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: engine-v6 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/build.mjs
+        env: { TIER: full, BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
+      - run: npx playwright install --with-deps chromium && node tests/ui.mjs
+  windows:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { path: t }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: engine-v6, path: app }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: app
+      - run: node scripts/build.mjs
+        working-directory: app
+        env: { TIER: full, BUILD_NUMBER: "999999", DL_BASE: "${{ secrets.SITE_URL }}" }
+      - run: node ../t/tests/win-identity.mjs
+        working-directory: app
+      - run: npm run win
+        working-directory: app
+      - run: choco install ffmpeg -y --no-progress
+      - name: تشغيل النسخة المبنية وفحص إنها بتلحق القراءة
+        working-directory: app
+        shell: bash
+        run: cp ../t/tests/win-smoke.mjs tests/ && node tests/win-smoke.mjs
+      - name: إصدار تجريبي (prerelease بهالمستودع الخاص)
+        working-directory: app
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "win-test3-${{ github.run_number }}" dist/Rattil-Test3.exe --prerelease --target "$(git rev-parse HEAD)" --title "ويندوز - تجربة المحرك 3.1.0 (${{ github.run_number }})" --notes "للتجربة فقط. بتنزل جنب النسخة الأصلية."
