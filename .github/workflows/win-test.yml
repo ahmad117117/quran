@@ -48,4 +48,4 @@ jobs:
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "win-test3-${{ github.run_number }}" dist/Rattil-Test3-diag.exe --prerelease --target "$(git rev-parse HEAD)" --title "ويندوز - تجربة 3 مع التشخيص (${{ github.run_number }})" --notes "للتجربة فقط. بتنزل فوق «رتل تجربة 3» وجنب النسخة الأصلية. فيها مربّع حالة وزر «احفظ تقرير»."
+          gh release create "win-test3-${{ github.run_number }}" dist/Rattil-Test3-fix.exe --prerelease --target "$(git rev-parse HEAD)" --title "ويندوز - تجربة 3: إصلاح التعليق + التشخيص (${{ github.run_number }})" --notes "للتجربة فقط. بتنزل فوق «رتل تجربة 3» وجنب النسخة الأصلية. فيها مربّع حالة وزر «احفظ تقرير»."
