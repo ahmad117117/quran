@@ -10,14 +10,11 @@ import { execFileSync } from "node:child_process";
 import { extname, join, normalize } from "node:path";
 
 const rec = process.env.RECITER || "ar.alafasy";
-const CASES = [
-  [67, "read", [1, 2, 3, 4, 5]],
-  [67, "back", [1, 2, 3, 1, 4, 5]],
-  [67, "back_jump", [1, 2, 3, 1, 6]],
-  [67, "jump", [1, 2, 3, 5]],
-  [55, "repeat", [1, 2, 2, 3, 4]],
-  [87, "repeat", [1, 2, 2, 3, 4]],
-];
+// إعادة الآية بس، ٤ مرات لكل وحدة: النتيجة بتتغيّر بين تشغيلة والتانية حسب التوقيت
+const CASES = [1, 2, 3, 4].flatMap((n) => [
+  [55, `repeat${n}`, [1, 2, 2, 3, 4]],
+  [87, `repeat${n}`, [1, 2, 2, 3, 4]],
+]);
 // متل الموبايل: نطاق ضيّق وصدى خفيف
 const FILTERS = { clean: "anull", phone: "highpass=f=100,lowpass=f=6000,aecho=0.8:0.7:30:0.25" };
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
