@@ -1,6 +1,10 @@
 // قرارات الرجوع للإعادة (منطق صافي، بدون DOM، ليكون قابل للفحص)
 export const isBehind = (prev, w) => !!prev && !!w && prev.surah === w.surah &&
   (w.ayah < prev.ayah || (w.ayah === prev.ayah && w.word < prev.word - 1));
+// أبعد مكان وصلو القارئ. الرجوع لمكان سبق وقرأه مو نطّ، فالنطّ بينقاس من هون مو من مكان المؤشر.
+// (قبل: إذا المحرك رجّع المؤشر لأول السورة، أو القارئ عاد آية وكمّل من محلو، كانت تطلع «نطّيت» ويعلق)
+export const frontier = (reached, far) => reached && far && far.surah === reached.surah &&
+  (far.ayah > reached.ayah || (far.ayah === reached.ayah && far.word > reached.word)) ? far : reached;
 // قراءتين متتابعتين: نفس الآية لقدّام، أو أول الآية اللي بعدها (للآيات القصيرة)
 export const isCoherent = (c, w) => !!c && c.surah === w.surah &&
   ((w.ayah === c.ayah && w.word >= c.word && w.word - c.word <= 4) || (w.ayah === c.ayah + 1 && w.word <= 2));

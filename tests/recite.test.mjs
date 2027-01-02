@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { createEngine, loadReferenceIndex } from "@tilawa/core";
-import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead } from "../src/follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead, frontier } from "../src/follow.js";
 
 const asset = JSON.parse(readFileSync(new URL("../node_modules/@tilawa/core/assets/ref-v6-45.json", import.meta.url)));
 const reference = loadReferenceIndex(asset);
@@ -72,4 +72,16 @@ test("راجع كلامي: يبلّش قبل الغلط بكم كلمة", () => 
   assert.equal(clipStart([], 10 * s), 6 * s);            // ما في توقيت
   assert.equal(clipStart([9 * s, 8 * s, 2 * s], 60 * s), 56 * s);   // توقيت قديم (رجعة)
   assert.equal(clipStart([], s), 0);
+});
+
+test("الرجوع لمكان انقرأ وبعدين التكملة من محلو مو نطّ", () => {
+  const at = (ayah, word) => ({ surah: 67, ayah, word });
+  const front = frontier(at(1, 2), at(3, 18));   // المؤشر رجع لأول السورة، والقارئ كان واصل لآخر الآية ٣
+  assert.deepEqual(front, at(3, 18));
+  assert.ok(!jumpedAhead(front, at(3, 17), -2));
+  assert.ok(!jumpedAhead(front, at(4, 1), 0));
+  assert.ok(jumpedAhead(front, at(6, 1), 21));   // مكان ما وصلو: لسا نطّ
+  assert.deepEqual(frontier(at(3, 4), at(3, 2)), at(3, 4));
+  assert.deepEqual(frontier(at(3, 4), null), at(3, 4));
+  assert.equal(frontier(null, at(3, 4)), null);
 });

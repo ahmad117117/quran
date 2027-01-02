@@ -1,4 +1,4 @@
-import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead } from "./follow.js";
+import { isBehind, isCoherent, gate, skippedWords, clipStart, jumpedAhead, frontier } from "./follow.js";
 import { createFlags, createReporter, FEATURES } from "./flags.js";
 import { createSupport, createInbox } from "./support.js";
 import { ask, tell, colorSelects } from "./ui.js";
@@ -1461,7 +1461,7 @@ const meWords = (me) => (me.words ??= [...$("text").querySelectorAll(".w")].filt
 function noteJump(me) {
   const now = performance.now();
   if (me.jumped && now - me.jumpAt < 6000) return;
-  const words = meWords(me), at = me.reached ? words.indexOf(wordEl(me.reached)) : -1;
+  const words = meWords(me), last = frontier(me.reached, me.far), at = last ? words.indexOf(wordEl(last)) : -1;
   const el = words[at + 1];
   if (!me.jumped && el && !el.classList.contains("bad")) {
     el.dataset.err = "skipped_passage";
@@ -1594,15 +1594,19 @@ async function listen(tilawa, index, fromAyah, mistakes, prepared, keepClips = f
       const prev = me.reached;
       let rewound = false;
       const list = meWords(me);
-      const between = prev ? list.indexOf(wordEl(w)) - list.indexOf(wordEl(prev)) - 1 : 0;
+      const front = frontier(prev, me.far);
+      const between = front ? list.indexOf(wordEl(w)) - list.indexOf(wordEl(front)) - 1 : 0;
       if (isBehind(prev, w)) {
         // إعادة (لأي مسافة لورا): بدون صفارة أبداً، ومنلحق القارئ بعد قراءتين متتابعتين.
         me.drift = null;
-        me.cand = { surah: w.surah, ayah: w.ayah, word: w.word, count: isCoherent(me.cand, w) ? me.cand.count + 1 : 1 };
+        const same = isCoherent(me.cand, w);
+        me.cand = { surah: w.surah, ayah: w.ayah, word: w.word, count: same ? me.cand.count + 1 : 1, from: same ? me.cand.from ?? w : w };
         if (me.cand.count < 2) return;
+        // الرجوع لآية قبل: لازم نشوفو عم يتقدّم، لأنو كلمة وحدة مكررة (متل «الذي») ممكن المحرك يلقطها من آية تانية
+        if (w.ayah < prev.ayah && w.ayah === me.cand.from.ayah && w.word === me.cand.from.word) return;
         rewound = true;
         held.clear();
-      } else if (jumpedAhead(prev, w, between)) {
+      } else if (jumpedAhead(front, w, between)) {
         // نطّ من آية لآية: ما منلحقه. بعد ٣ قراءات متماسكة منزمّر ومنستنى يرجع.
         me.drift = null;
         me.cand = { surah: w.surah, ayah: w.ayah, word: w.word, count: isCoherent(me.cand, w) ? me.cand.count + 1 : 1 };
