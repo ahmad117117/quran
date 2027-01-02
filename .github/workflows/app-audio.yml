@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [native-engine, engine-v6]
+        ref: [0f43f1098418039480f80149eb54653843c6912c, engine-v6]   # قبل الإصلاح وبعدو
         reciter: [ar.alafasy, ar.husary, ar.minshawi, ar.hudhaify]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

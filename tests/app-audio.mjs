@@ -1,6 +1,8 @@
 // فحص التطبيق نفسه متل ما بيستعملو القارئ: المتصفح بياخد ملف صوت قارئ بدل المايك، ومنشوف شو صار عالشاشة.
-//  بداية من نص المقطع: التسميع على الملك، والقارئ بيبلّش من الآية ٣ (٣–٥). المطلوب: يلحق لآخر كلمة.
-//  منسجّل وين كان المؤشر كل ثانية، حتى إذا علق نعرف وين وإيمت.
+//  back      : ١ ٢ ٣ وبعدين إعادة ١ وتكملة من ٤. المطلوب: يلحق بدون «نطّيت» (كان يعلق).
+//  back_jump : ١ ٢ ٣ وإعادة ١ وبعدين ٦. المطلوب: «نطّيت» (مكان ما انقرأ).
+//  jump      : ١ ٢ ٣ وبعدين ٥. المطلوب: «نطّيت».
+//  read/repeat: قراءة عادية وإعادة آية، حتى نتأكد ما تغيّر شي.
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,8 +10,14 @@ import { execFileSync } from "node:child_process";
 import { extname, join, normalize } from "node:path";
 
 const rec = process.env.RECITER || "ar.alafasy";
-const SCENARIOS = { from3: [3, 4, 5], from1: [1, 2, 3, 4, 5] };
-const SURAHS = [67];
+const CASES = [
+  [67, "read", [1, 2, 3, 4, 5]],
+  [67, "back", [1, 2, 3, 1, 4, 5]],
+  [67, "back_jump", [1, 2, 3, 1, 6]],
+  [67, "jump", [1, 2, 3, 5]],
+  [55, "repeat", [1, 2, 2, 3, 4]],
+  [87, "repeat", [1, 2, 2, 3, 4]],
+];
 // متل الموبايل: نطاق ضيّق وصدى خفيف
 const FILTERS = { clean: "anull", phone: "highpass=f=100,lowpass=f=6000,aecho=0.8:0.7:30:0.25" };
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
@@ -35,7 +43,7 @@ async function download(url) {
     }
   }
 }
-for (const s of SURAHS) for (let a = 1; a <= 5; a++) await writeFile(`/tmp/s${s}a${a}.mp3`, await download(`https://cdn.islamic.network/quran/audio/128/${rec}/${firstOf(s) + a - 1}.mp3`));
+for (const s of [67, 55, 87]) for (let a = 1; a <= (s === 67 ? 6 : 4); a++) await writeFile(`/tmp/s${s}a${a}.mp3`, await download(`https://cdn.islamic.network/quran/audio/128/${rec}/${firstOf(s) + a - 1}.mp3`));
 
 async function run(s, name, list, condition) {
   // ٣ ثواني سكوت بالأول، وفاصل نص ثانية بين الآيات
@@ -72,7 +80,9 @@ async function run(s, name, list, condition) {
   await page.goto(`http://localhost:8766/#/s/${s}`);
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
-    window.__ever = { red: [], orange: [] };
+    window.__ever = { red: [], orange: [], jump: 0 };
+    const status = document.querySelector("#status");
+    new MutationObserver(() => { if (/نطّيت/.test(status.textContent)) __ever.jump++; }).observe(status, { subtree: true, childList: true, characterData: true });
     const note = (list, v) => { if (!list.includes(v)) list.push(v); };
     new MutationObserver((ms) => { for (const m of ms) {
       const e = m.target;
@@ -98,6 +108,7 @@ async function run(s, name, list, condition) {
       status: document.querySelector("#status")?.textContent,
       isolated: crossOriginIsolated,
       everRed: window.__ever.red,
+      everJump: window.__ever.jump > 0,
       everOrange: window.__ever.orange,
     };
   });
@@ -106,10 +117,10 @@ async function run(s, name, list, condition) {
   let reached = w;
   for (let k = 1; k < a; k++) reached += words(s, k);
   let total = 0;
-  for (let k = 1; k <= 5; k++) total += words(s, k);
+  for (let k = 1; k <= Math.max(...list); k++) total += words(s, k);
   const out = { engine: process.env.APP_REF, rec, surah: s, scenario: name, condition, seconds: Math.round(seconds), bootMs, reached: `${reached}/${total}`, ...seen, trail: trail.join(" "), problems: problems.slice(0, 5) };
   console.log("RESULT", JSON.stringify(out));
   return out;
 }
 
-for (const surah of SURAHS) for (const condition of Object.keys(FILTERS)) for (const [name, list] of Object.entries(SCENARIOS)) await run(surah, name, list, condition);
+for (const [s, name, list] of CASES) await run(s, name, list, "clean");
