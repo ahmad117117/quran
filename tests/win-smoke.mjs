@@ -1,7 +1,7 @@
 // فحص نسخة ويندوز المبنية نفسها: منشغّلها، وبدل المايك منعطيها صوت قارئ (الملك ١–٤)، ومنشوف إذا لحقت القراءة
 import { _electron } from "playwright";
 import { readFile, writeFile, readdir } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { resolve } from "node:path";
 import assert from "node:assert";
 
@@ -31,10 +31,40 @@ const graph = AYAHS.map((_, i) => `[${i}:a]aresample=48000,aformat=channel_layou
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...AYAHS.flatMap((a) => ["-i", `a${a}.mp3`]), "-filter_complex", graph, "-map", "[out]", "-c:a", "pcm_s16le", "-ar", "48000", wav]);
 const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wav]).toString());
 
-const app = await _electron.launch({
-  executablePath: resolve(dir, exe),
-  args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${wav}%noloop`],
-});
+// أول شي بدون أدوات فحص: منشغّل النسخة ٥ مرات متل المستخدم، وكل مرة لازم تفتح صفحة التطبيق
+let opened = 0;
+for (let i = 0; i < 5; i++) {
+  const child = spawn(resolve(dir, exe), ["--remote-debugging-port=9333"], { stdio: "ignore" });
+  const t = Date.now();
+  while (Date.now() - t < 40000) {
+    await new Promise((ok) => setTimeout(ok, 500));
+    try {
+      const pages = await (await fetch("http://127.0.0.1:9333/json")).json();
+      if (pages.some((p) => p.type === "page" && p.url.startsWith("app://"))) { opened++; break; }
+    } catch {}
+  }
+  try { execFileSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" }); } catch {}
+  await new Promise((ok) => setTimeout(ok, 2000));
+}
+console.log("OPENED", `${opened}/5`);
+assert.equal(opened, 5, "النسخة ما فتحت بكل المرات");
+
+// أداة الفحص (Playwright) أحياناً بتعلق وقت ربطها بـ Electron على ويندوز: منجرّب ٣ مرات
+let app, attempts = 0;
+while (!app) {
+  attempts++;
+  try {
+    app = await _electron.launch({
+      executablePath: resolve(dir, exe),
+      args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${wav}%noloop`],
+      timeout: 60000,
+    });
+  } catch (e) {
+    console.log("LAUNCH_RETRY", attempts, e.message.split("\n")[0]);
+    if (attempts === 3) throw e;
+    try { execFileSync("taskkill", ["/im", exe, "/t", "/f"], { stdio: "ignore" }); } catch {}
+  }
+}
 await app.context().route(/supabase\.co/, (route) => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" },
   body: JSON.stringify({ ok: true, messages: [], unread: 0, rating_round: 0, off_mask: 0 }) }));
 const page = await app.firstWindow();
@@ -95,7 +125,7 @@ const [, a, w] = (seen.cur || "0:0:0").split(":").map(Number);
 let reached = w, total = 0;
 for (let k = 1; k < a; k++) reached += words(k);
 for (const k of AYAHS) total += words(k);
-console.log("RESULT", JSON.stringify({ exe, userData, panel, report: report && { in: report.in, done: report.done, error: report.error, events: report.events.length, ticks: report.ticks.length }, bootMs, reached: `${reached}/${total}`, ...seen, errors, logs: logs.slice(0, 8) }));
+console.log("RESULT", JSON.stringify({ exe, opened, attempts, userData, panel, report: report && { in: report.in, done: report.done, error: report.error, events: report.events.length, ticks: report.ticks.length }, bootMs, reached: `${reached}/${total}`, ...seen, errors, logs: logs.slice(0, 8) }));
 assert.ok(reached >= total - 1, "التطبيق ما لحق القراءة");
 assert.equal(seen.red.length, 0, "طلعت علامة حمرا على قراءة صحيحة");
 assert.equal(errors.length, 0, "في أخطاء بالصفحة");
